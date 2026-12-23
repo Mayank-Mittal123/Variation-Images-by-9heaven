@@ -1,0 +1,35 @@
+{
+  "name": "variamedia/variamedia",
+  "description": "Variation gallery and video extension for WooCommerce.",
+  "type": "wordpress-plugin",
+  "license": "proprietary",
+  "require": {
+    "php": ">=7.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "VariaMedia\\": "includes/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "VariaMedia\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": false
+    }
+  },
+  "scripts": {
+    "phpcs": "phpcs --standard=phpcs.xml.dist",
+    "phpcbf": "phpcbf --standard=phpcs.xml.dist",
+    "test:unit": "phpunit --testsuite=unit"
+  },
+  "scripts-descriptions": {
+    "phpcs": "Check PHP files against WordPress Coding Standards.",
+    "phpcbf": "Auto-fix PHP Coding Standards violations where possible.",
+    "test:unit": "Run PHPUnit unit tests (requires dev dependencies installed in Phase 5+)."
+  }
+}

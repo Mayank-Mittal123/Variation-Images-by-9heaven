@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<ruleset name="VariaMedia">
+	<description>WordPress and WooCommerce coding standards for VariaMedia.</description>
+
+	<file>./variamedia.php</file>
+	<file>./includes</file>
+	<file>./templates</file>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/assets/*</exclude-pattern>
+	<exclude-pattern>*/tests/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="ps"/>
+
+	<rule ref="WordPress"/>
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="variamedia"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="variamedia"/>
+				<element value="VariaMedia"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="PHPCompatibilityWP">
+		<config name="testVersion" value="7.4-"/>
+	</rule>
+</ruleset>
