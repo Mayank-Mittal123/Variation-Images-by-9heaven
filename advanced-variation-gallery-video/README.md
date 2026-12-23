@@ -1,7 +1,7 @@
 # Advanced Variation Gallery & Video for WooCommerce
 
 **Version:** 1.0.0  
-**Author:** Mayank Mittal  
+**Author:** 9heaven  
 **Text Domain:** `avgv`  
 **License:** GPL v2 or later  
 **Requires:** WordPress 5.8+, WooCommerce 6.0+, PHP 7.4+

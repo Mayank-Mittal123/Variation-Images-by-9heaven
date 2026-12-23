@@ -1,5 +1,5 @@
 === Advanced Variation Gallery & Video ===
-Contributors: mayankmittal
+Contributors: 9heaven
 Tags: woocommerce, variation gallery, product video, attribute gallery, wildcard gallery
 Requires at least: 5.8
 Tested up to: 6.7

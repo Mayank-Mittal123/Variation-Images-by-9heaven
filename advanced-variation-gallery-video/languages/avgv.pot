@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Mayank Mittal
+# Copyright (C) 2026 9heaven
 # This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
