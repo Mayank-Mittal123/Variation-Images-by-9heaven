@@ -85,9 +85,10 @@ class Frontend {
 			return;
 		}
 
-		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 30 );
-		add_filter( 'wc_get_template', array( $this, 'override_gallery_template' ), 20, 5 );
-		add_filter( 'woocommerce_available_variation', array( $this, 'attach_variation_gallery_data' ), 20, 3 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 99 );
+		add_filter( 'wc_get_template', array( $this, 'override_gallery_template' ), 999, 5 );
+		add_filter( 'woocommerce_locate_template', array( $this, 'locate_gallery_template' ), 999, 3 );
+		add_filter( 'woocommerce_available_variation', array( $this, 'attach_variation_gallery_data' ), 99, 3 );
 
 		// AJAX endpoint for products exceeding WooCommerce's AJAX variation threshold.
 		add_action( 'wp_ajax_avgv_get_variation_gallery', array( $this, 'ajax_get_variation_gallery' ) );
@@ -186,7 +187,7 @@ class Frontend {
 		wp_enqueue_script(
 			'avgv-frontend',
 			AVGV_PLUGIN_URL . 'assets/js/frontend.js',
-			array( 'jquery', 'wc-add-to-cart-variation' ),
+			array( 'jquery' ),
 			AVGV_VERSION,
 			true
 		);
@@ -209,6 +210,18 @@ class Frontend {
 	 * @return string
 	 */
 	public function override_gallery_template( $template, $template_name, $args, $template_path, $default_path ) {
+		return $this->locate_gallery_template( $template, $template_name, $template_path );
+	}
+
+	/**
+	 * Override WooCommerce's template locator for single-product/product-image.php.
+	 *
+	 * @param string $template      Located template path.
+	 * @param string $template_name Template name.
+	 * @param string $template_path Template path.
+	 * @return string
+	 */
+	public function locate_gallery_template( $template, $template_name, $template_path ) {
 		if ( 'single-product/product-image.php' !== $template_name ) {
 			return $template;
 		}
@@ -233,9 +246,8 @@ class Frontend {
 	/**
 	 * Attach compact variation gallery metadata to native WooCommerce available_variation JSON.
 	 *
-	 * Optimized for ~20 variations per product: only attaches custom variation gallery
-	 * items when the variation actually defines its own individual gallery, avoiding
-	 * redundant payloads when attribute galleries handle the switch.
+	 * Also populates native WooCommerce `image` props from the resolved gallery's first image
+	 * so theme/page-builder galleries that rely on `variation.image` also switch accurately.
 	 *
 	 * @param array                 $variation_data Variation JSON payload.
 	 * @param \WC_Product_Variable  $product        Parent product.
@@ -263,6 +275,24 @@ class Frontend {
 			$native_hydrated = $this->media_manager->hydrate_image_item( $native_img_id );
 			if ( $native_hydrated ) {
 				$variation_data['avgv_native_image'] = $native_hydrated;
+			}
+		}
+
+		// Resolve effective gallery and sync WooCommerce's native `image` field for theme compatibility.
+		$var_attrs = method_exists( $variation, 'get_attributes' ) ? (array) $variation->get_attributes() : array();
+		$resolved  = $this->resolver->resolve( $product, $variation_id, $var_attrs );
+		if ( ! empty( $resolved['items'] ) ) {
+			$first_item = $resolved['items'][0];
+			if (
+				'image' === ( $first_item['media_type'] ?? '' ) &&
+				! empty( $first_item['attachment_id'] ) &&
+				function_exists( 'wc_get_product_attachment_props' )
+			) {
+				$props = wc_get_product_attachment_props( absint( $first_item['attachment_id'] ), $variation );
+				if ( is_array( $props ) && ! empty( $props['src'] ) ) {
+					$variation_data['image']    = $props;
+					$variation_data['image_id'] = absint( $first_item['attachment_id'] );
+				}
 			}
 		}
 

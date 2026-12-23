@@ -22,6 +22,11 @@
 	var Resolver = {
 		normalizeAttrKey: function (key, anyAttrKey) {
 			var k = String(key || '').trim();
+			try {
+				k = decodeURIComponent(k);
+			} catch (e) {
+				// Keep raw string if not valid URI encoding.
+			}
 			if (k === anyAttrKey) {
 				return anyAttrKey;
 			}
@@ -33,6 +38,11 @@
 
 		normalizeAttrVal: function (val, wildcardVal) {
 			var v = String(val || '').trim();
+			try {
+				v = decodeURIComponent(v);
+			} catch (e) {
+				// Keep raw string if not valid URI encoding.
+			}
 			if (v === wildcardVal) {
 				return wildcardVal;
 			}
@@ -726,20 +736,45 @@
 	/* =========================================================================
 	 * WooCommerce Variation Events Integration
 	 * ========================================================================= */
-	AVGVGallery.prototype.readFormAttributes = function ($form) {
+	AVGVGallery.prototype.readFormAttributes = function ($form, variation) {
 		var attrs = {};
 		var totalCount = 0;
 		var selectedCount = 0;
+		var seenNames = {};
 
-		$form.find('.variations select').each(function () {
-			var name = $(this).attr('name');
-			var val = $(this).val() || '';
-			if (name) {
+		$form.find('select[name^="attribute_"], input[name^="attribute_"]').each(function () {
+			var $el = $(this);
+			var name = $el.attr('name');
+			if (!name) {
+				return;
+			}
+			var isRadio = $el.is(':radio') || $el.is(':checkbox');
+			if (!seenNames[name]) {
+				seenNames[name] = true;
 				totalCount++;
-				attrs[name] = val;
-				if (val !== '') {
-					selectedCount++;
+				attrs[name] = '';
+			}
+			if (isRadio) {
+				if ($el.is(':checked')) {
+					attrs[name] = $el.val() || '';
 				}
+			} else {
+				attrs[name] = $el.val() || '';
+			}
+		});
+
+		// Merge variation.attributes fallback (for swatch plugins that hide/bypass selects).
+		if (variation && variation.attributes && typeof variation.attributes === 'object') {
+			Object.keys(variation.attributes).forEach(function (k) {
+				if (!attrs[k] && variation.attributes[k]) {
+					attrs[k] = variation.attributes[k];
+				}
+			});
+		}
+
+		Object.keys(attrs).forEach(function (k) {
+			if (String(attrs[k] || '').trim() !== '') {
+				selectedCount++;
 			}
 		});
 
@@ -791,26 +826,31 @@
 
 		var lastFoundVariation = null;
 
+		function applyFromState(variation) {
+			var state = self.readFormAttributes($form, variation);
+			if (variation && self.config.usesAjaxVariations && !variation.avgv_variation_gallery && self.settings.enableVariationGalleries) {
+				self.fetchAjaxGallery(variation.variation_id || 0, state.attrs);
+				return;
+			}
+			if (state.selectedCount === 0 && !variation) {
+				self.setGallery(self.config.defaultGallery);
+				return;
+			}
+			var resolved = Resolver.resolve(self.config, variation || null, state.attrs);
+			self.setGallery(resolved.items);
+		}
+
 		$form.on('found_variation.avgv show_variation.avgv', function (event, variation) {
 			if (!variation) {
 				return;
 			}
 			lastFoundVariation = variation;
-			var state = self.readFormAttributes($form);
-
-			// If product exceeds WC AJAX threshold and variation payload lacks custom gallery metadata, fetch via AJAX.
-			if (self.config.usesAjaxVariations && !variation.avgv_variation_gallery && self.settings.enableVariationGalleries) {
-				self.fetchAjaxGallery(variation.variation_id || 0, state.attrs);
-				return;
-			}
-
-			var resolved = Resolver.resolve(self.config, variation, state.attrs);
-			self.setGallery(resolved.items);
+			applyFromState(variation);
 		});
 
 		$form.on('hide_variation.avgv', function () {
 			lastFoundVariation = null;
-			var state = self.readFormAttributes($form);
+			var state = self.readFormAttributes($form, null);
 
 			// Fully selected invalid variation combination -> do NOT display custom gallery.
 			if (state.totalCount > 0 && state.selectedCount === state.totalCount) {
@@ -828,7 +868,7 @@
 		});
 
 		$form.on('woocommerce_variation_has_changed.avgv', function () {
-			var state = self.readFormAttributes($form);
+			var state = self.readFormAttributes($form, lastFoundVariation);
 			if (state.selectedCount === 0) {
 				lastFoundVariation = null;
 				self.setGallery(self.config.defaultGallery);
@@ -838,21 +878,161 @@
 			}
 		});
 
+		$form.on('change.avgv', 'select[name^="attribute_"], input[name^="attribute_"]', function () {
+			// Give WooCommerce/swatch plugins a tick to fire found_variation; if partial, resolve immediately.
+			window.setTimeout(function () {
+				var state = self.readFormAttributes($form, lastFoundVariation);
+				if (state.selectedCount === 0) {
+					lastFoundVariation = null;
+					self.setGallery(self.config.defaultGallery);
+				} else if (!lastFoundVariation) {
+					var resolved = Resolver.resolve(self.config, null, state.attrs);
+					self.setGallery(resolved.items);
+				}
+			}, 30);
+		});
+
 		$form.on('reset_data.avgv', function () {
 			lastFoundVariation = null;
 			self.ajaxSeq++; // Cancel any in-flight AJAX response.
 			self.stopAllVideos();
 			self.setGallery(self.config.defaultGallery);
 		});
+
+		// Sync any preselected default attributes on initial load.
+		window.setTimeout(function () {
+			var state = self.readFormAttributes($form, lastFoundVariation);
+			if (state.selectedCount > 0) {
+				applyFromState(lastFoundVariation);
+			}
+		}, 150);
 	};
+
+	/**
+	 * Build and mount an AVGV gallery shell inside a theme/page-builder gallery container
+	 * when the active theme or builder bypasses single-product/product-image.php.
+	 */
+	function mountIntoThemeContainer(config) {
+		var selectors = [
+			'.woocommerce-product-gallery',
+			'.elementor-widget-woocommerce-product-images .elementor-widget-container',
+			'.wc-block-product-gallery',
+			'.single-product .images',
+			'.product .images'
+		];
+
+		var $target = $();
+		for (var i = 0; i < selectors.length; i++) {
+			$target = $(selectors[i]).first();
+			if ($target.length) {
+				break;
+			}
+		}
+
+		if (!$target.length) {
+			return $();
+		}
+
+		var s = config.settings || {};
+		var i18n = config.i18n || {};
+		var thumbDesktop = s.desktopThumbPosition || 'bottom';
+		var thumbMobile = s.mobileThumbPosition || 'bottom';
+		var transition = s.transitionEffect || 'fade';
+
+		var $shell = $('<div>', {
+			class:
+				'avgv-gallery avgv-thumb-pos-desktop-' +
+				thumbDesktop +
+				' avgv-thumb-pos-mobile-' +
+				thumbMobile +
+				' avgv-transition-' +
+				transition +
+				(s.enableZoom ? ' avgv-zoom-enabled' : ' avgv-zoom-disabled'),
+			'data-product-id': config.productId,
+			role: 'region',
+			'aria-label': 'Product gallery'
+		}).attr(
+			'style',
+			'--avgv-thumb-width:' +
+				(s.desktopThumbWidth || 80) +
+				'px;--avgv-thumb-spacing:' +
+				(s.desktopThumbSpacing || 10) +
+				'px;--avgv-visible-desktop:' +
+				(s.desktopVisibleThumbs || 4) +
+				';--avgv-visible-mobile:' +
+				(s.mobileVisibleThumbs || 4) +
+				';'
+		);
+
+		var arrowsHtml = s.enableArrows
+			? '<button type="button" class="avgv-nav-btn avgv-nav-prev" aria-label="' +
+			  (i18n.prevSlide || 'Previous media') +
+			  '"><span aria-hidden="true">&#10094;</span></button>' +
+			  '<button type="button" class="avgv-nav-btn avgv-nav-next" aria-label="' +
+			  (i18n.nextSlide || 'Next media') +
+			  '"><span aria-hidden="true">&#10095;</span></button>'
+			: '';
+
+		var lightboxBtnHtml = s.enableLightbox
+			? '<button type="button" class="avgv-lightbox-trigger" aria-label="' +
+			  (i18n.openLightbox || 'Open fullscreen view') +
+			  '"><span aria-hidden="true">&#x26F6;</span></button>'
+			: '';
+
+		var thumbsHtml = s.enableThumbnails
+			? '<div class="avgv-thumbnails-wrap"><ul class="avgv-thumbnails-list" role="tablist"></ul></div>'
+			: '';
+
+		var lightboxHtml = s.enableLightbox
+			? '<div class="avgv-lightbox" hidden role="dialog" aria-modal="true">' +
+			  '<div class="avgv-lightbox-backdrop"></div>' +
+			  '<div class="avgv-lightbox-dialog">' +
+			  '<button type="button" class="avgv-lightbox-close" aria-label="' +
+			  (i18n.closeLightbox || 'Close') +
+			  '">&times;</button>' +
+			  '<button type="button" class="avgv-lightbox-prev" aria-label="' +
+			  (i18n.prevSlide || 'Previous') +
+			  '">&#10094;</button>' +
+			  '<div class="avgv-lightbox-content"></div>' +
+			  '<button type="button" class="avgv-lightbox-next" aria-label="' +
+			  (i18n.nextSlide || 'Next') +
+			  '">&#10095;</button>' +
+			  '<div class="avgv-lightbox-counter" aria-live="polite"></div>' +
+			  '</div></div>'
+			: '';
+
+		$shell.html(
+			'<div class="avgv-gallery-layout">' +
+				'<div class="avgv-main-stage">' +
+				'<div class="avgv-slides-viewport" tabindex="0"></div>' +
+				arrowsHtml +
+				lightboxBtnHtml +
+				'</div>' +
+				thumbsHtml +
+				'</div>' +
+				lightboxHtml
+		);
+
+		$target.empty().append($shell);
+		return $shell;
+	}
 
 	$(function () {
 		if (typeof window.avgvFrontendConfig === 'undefined') {
 			return;
 		}
 		var $gallery = $('.avgv-gallery').first();
+		var autoMounted = false;
+		if (!$gallery.length) {
+			$gallery = mountIntoThemeContainer(window.avgvFrontendConfig);
+			autoMounted = $gallery.length > 0;
+		}
 		if ($gallery.length) {
-			new AVGVGallery($gallery, window.avgvFrontendConfig);
+			var instance = new AVGVGallery($gallery, window.avgvFrontendConfig);
+			if (autoMounted) {
+				instance.currentSignature = '';
+				instance.setGallery(window.avgvFrontendConfig.defaultGallery || []);
+			}
 		}
 	});
 
