@@ -937,34 +937,7 @@
 	 * (including Crocoblock JetProductGallery 2.x, Elementor Pro, and WooCommerce Blocks)
 	 * when the active theme or builder bypasses single-product/product-image.php.
 	 */
-	function mountIntoThemeContainer(config) {
-		var selectors = [
-			'.elementor-widget-jet-woo-product-gallery-slider .elementor-widget-container',
-			'.elementor-widget-jet-woo-product-gallery-modern .elementor-widget-container',
-			'.elementor-widget-jet-woo-product-gallery-grid .elementor-widget-container',
-			'.elementor-widget-jet-woo-product-gallery-anchor-nav .elementor-widget-container',
-			'.elementor-widget-jet-gallery-slider .elementor-widget-container',
-			'.wp-block-jet-gallery-gallery-slider',
-			'.jet-woo-product-gallery',
-			'.woocommerce-product-gallery',
-			'.elementor-widget-woocommerce-product-images .elementor-widget-container',
-			'.wc-block-product-gallery',
-			'.single-product .images',
-			'.product .images'
-		];
-
-		var $target = $();
-		for (var i = 0; i < selectors.length; i++) {
-			$target = $(selectors[i]).first();
-			if ($target.length) {
-				break;
-			}
-		}
-
-		if (!$target.length) {
-			return $();
-		}
-
+	function buildGalleryShell(config) {
 		var s = config.settings || {};
 		var i18n = config.i18n || {};
 		var thumbDesktop = s.desktopThumbPosition || 'bottom';
@@ -1045,33 +1018,81 @@
 				lightboxHtml
 		);
 
-		// Hide original widget markup non-destructively so JetProductGallery/Swiper JS never errors.
-		$target.children().not('.avgv-gallery').css('display', 'none');
-		$target.append($shell);
 		return $shell;
+	}
+
+	/**
+	 * Build and mount AVGV gallery shells inside all matching theme/page-builder gallery
+	 * containers (handles responsive duplicate Elementor/JetProductGallery desktop+mobile widgets).
+	 */
+	function mountIntoThemeContainers(config) {
+		var selectors = [
+			'.elementor-widget-jet-woo-product-gallery-slider .elementor-widget-container',
+			'.elementor-widget-jet-woo-product-gallery-modern .elementor-widget-container',
+			'.elementor-widget-jet-woo-product-gallery-grid .elementor-widget-container',
+			'.elementor-widget-jet-woo-product-gallery-anchor-nav .elementor-widget-container',
+			'.elementor-widget-jet-gallery-slider .elementor-widget-container',
+			'.wp-block-jet-gallery-gallery-slider',
+			'.jet-woo-product-gallery',
+			'.woocommerce-product-gallery',
+			'.elementor-widget-woocommerce-product-images .elementor-widget-container',
+			'.wc-block-product-gallery',
+			'.single-product .images',
+			'.product .images'
+		];
+
+		var $targets = $();
+		for (var i = 0; i < selectors.length; i++) {
+			var $found = $(selectors[i]);
+			if ($found.length) {
+				$targets = $found;
+				break;
+			}
+		}
+
+		var mounted = [];
+		$targets.each(function () {
+			var $target = $(this);
+			if ($target.data('avgv-mounted') || $target.find('.avgv-gallery').length) {
+				return;
+			}
+			$target.data('avgv-mounted', true);
+			var $shell = buildGalleryShell(config);
+			// Hide original widget markup non-destructively so JetProductGallery/Swiper JS never errors.
+			$target.children().not('.avgv-gallery').css('display', 'none');
+			$target.append($shell);
+			mounted.push($shell);
+		});
+
+		return mounted;
 	}
 
 	function bootAVGVGallery() {
 		if (typeof window.avgvFrontendConfig === 'undefined') {
 			return;
 		}
-		if ($('.avgv-gallery').data('avgv-initialized')) {
-			return;
-		}
-		var $gallery = $('.avgv-gallery').first();
-		var autoMounted = false;
-		if (!$gallery.length) {
-			$gallery = mountIntoThemeContainer(window.avgvFrontendConfig);
-			autoMounted = $gallery.length > 0;
-		}
-		if ($gallery.length) {
-			$gallery.data('avgv-initialized', true);
-			var instance = new AVGVGallery($gallery, window.avgvFrontendConfig);
-			if (autoMounted) {
-				instance.currentSignature = '';
-				instance.setGallery(window.avgvFrontendConfig.defaultGallery || []);
+
+		// Initialize any server-rendered .avgv-gallery templates.
+		$('.avgv-gallery').each(function () {
+			var $gallery = $(this);
+			if ($gallery.data('avgv-initialized')) {
+				return;
 			}
-		}
+			$gallery.data('avgv-initialized', true);
+			new AVGVGallery($gallery, window.avgvFrontendConfig);
+		});
+
+		// If no server-rendered template exists (or responsive builder widgets remain unmounted), mount them.
+		var mountedShells = mountIntoThemeContainers(window.avgvFrontendConfig);
+		mountedShells.forEach(function ($shell) {
+			if ($shell.data('avgv-initialized')) {
+				return;
+			}
+			$shell.data('avgv-initialized', true);
+			var instance = new AVGVGallery($shell, window.avgvFrontendConfig);
+			instance.currentSignature = '';
+			instance.setGallery(window.avgvFrontendConfig.defaultGallery || []);
+		});
 	}
 
 	$(function () {
