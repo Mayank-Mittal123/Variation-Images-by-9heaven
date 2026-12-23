@@ -961,12 +961,22 @@
 		var $sampleImg = $sampleSlide.find('img').first();
 		var $sampleThumb = this.$thumbsSlider.find('.jet-woo-swiper-control-thumbs__item').first();
 
+		var isVertical = this.$mainSlider.hasClass('swiper-container-vertical') || this.$mainSlider.hasClass('swiper-vertical');
+		var sliderH = this.$mainSlider.height();
 		var slideHeight = $sampleSlide.length ? ($sampleSlide.get(0).style.height || '') : '';
+		if (!slideHeight && isVertical && sliderH > 0) {
+			slideHeight = sliderH + 'px';
+		}
+
 		var imgStyle = $sampleImg.length ? ($sampleImg.attr('style') || '') : '';
+		if (!imgStyle && isVertical && slideHeight) {
+			imgStyle = 'height: ' + slideHeight + '; width: auto;';
+		}
+
 		var thumbHeight = $sampleThumb.length ? ($sampleThumb.get(0).style.height || '') : '';
 
-		// If Swiper initialized after DOMContentLoaded, re-capture once on first switch if empty.
 		return {
+			isVertical: isVertical,
 			slideHeight: slideHeight,
 			imgStyle: imgStyle,
 			thumbHeight: thumbHeight
@@ -1080,10 +1090,13 @@
 
 	JetGalleryAdapter.prototype.buildThumbSlideHtml = function (item, index) {
 		var attId = item.attachment_id || 0;
-		var thumb = item.thumb_src || item.src || item.poster_url || '';
+		// Use full/single aspect-ratio image (not 100x100 cropped square) to match JetProductGallery's native thumbnail sizing.
+		var thumb = item.src || item.full_src || item.thumb_src || item.poster_url || '';
 		var fullSrc = item.full_src || item.src || thumb;
 		var alt = $('<div>').text(item.alt || '').html();
 		var title = $('<div>').text(item.title || '').html();
+		var srcsetAttr = item.srcset ? ' srcset="' + $('<div>').text(item.srcset).html() + '"' : '';
+		var sizesAttr = item.sizes ? ' sizes="' + $('<div>').text(item.sizes).html() + '"' : '';
 		var isVideo = item.media_type !== 'image';
 		var badge = isVideo ? '<span class="avgv-thumb-play-badge" aria-hidden="true">&#9658;</span>' : '';
 		var thumbStyleAttr = this.capturedStyles.thumbHeight
@@ -1105,7 +1118,10 @@
 			'<div class="jet-woo-swiper-control-thumbs__item-image" style="position:relative;">' +
 			'<img src="' +
 			$('<div>').text(thumb).html() +
-			'" class="wp-post-gallery" alt="' +
+			'"' +
+			srcsetAttr +
+			sizesAttr +
+			' class="wp-post-gallery" alt="' +
 			alt +
 			'" title="' +
 			title +
@@ -1119,7 +1135,7 @@
 		);
 	};
 
-	JetGalleryAdapter.prototype.updateSwiperSlides = function ($slider, slidesHtml, isMain, itemCount) {
+	JetGalleryAdapter.prototype.updateSwiperSlides = function ($slider, slidesArray, isMain) {
 		if (!$slider.length) {
 			return;
 		}
@@ -1130,30 +1146,23 @@
 			return;
 		}
 
-		var hadLoop = Boolean(swiper && swiper.params && swiper.params.loop);
-		if (swiper && hadLoop && typeof swiper.loopDestroy === 'function') {
-			try {
-				swiper.loopDestroy();
-			} catch (e) {
-				// Ignore loop teardown issues.
-			}
-		}
+		var itemCount = Array.isArray(slidesArray) ? slidesArray.length : 0;
+		var slidesHtml = Array.isArray(slidesArray) ? slidesArray.join('') : String(slidesArray || '');
 
-		$wrapper.html(slidesHtml);
-
-		if (swiper) {
+		if (swiper && typeof swiper.removeAllSlides === 'function' && typeof swiper.appendSlide === 'function') {
 			try {
+				var hadLoop = Boolean(swiper.params && swiper.params.loop);
+				if (hadLoop && typeof swiper.loopDestroy === 'function') {
+					swiper.loopDestroy();
+				}
+				swiper.removeAllSlides();
+				if (Array.isArray(slidesArray) && slidesArray.length) {
+					swiper.appendSlide(slidesArray);
+				} else if (slidesHtml) {
+					$wrapper.html(slidesHtml);
+				}
 				if (hadLoop && itemCount > 1 && typeof swiper.loopCreate === 'function') {
 					swiper.loopCreate();
-				}
-				if (typeof swiper.updateSlides === 'function') {
-					swiper.updateSlides();
-				}
-				if (typeof swiper.updateProgress === 'function') {
-					swiper.updateProgress();
-				}
-				if (typeof swiper.updateSlidesClasses === 'function') {
-					swiper.updateSlidesClasses();
 				}
 				if (typeof swiper.update === 'function') {
 					swiper.update();
@@ -1167,14 +1176,21 @@
 					$wrapper.css('transform', 'translate3d(0px, 0px, 0px)');
 				}
 			} catch (e) {
+				$wrapper.html(slidesHtml);
 				$wrapper.css('transform', 'translate3d(0px, 0px, 0px)');
 			}
 		} else {
+			$wrapper.html(slidesHtml);
 			$wrapper.css('transform', 'translate3d(0px, 0px, 0px)');
 		}
 
 		if (isMain) {
 			$slider.toggleClass('jet-woo-product-gallery-slider--has-multiple', itemCount > 1);
+		} else {
+			// Ensure thumbnail 0 is marked active.
+			var $thumbs = $slider.find('.jet-woo-swiper-control-thumbs__item');
+			$thumbs.removeClass('swiper-slide-thumb-active swiper-slide-active');
+			$thumbs.first().addClass('swiper-slide-thumb-active swiper-slide-active');
 		}
 	};
 
@@ -1182,12 +1198,14 @@
 		if (!Array.isArray(newItems) || !newItems.length) {
 			return;
 		}
-		// Refresh captured styles on first switch in case Swiper finished sizing after DOMContentLoaded.
-		if (!this.capturedStyles.slideHeight || !this.capturedStyles.thumbHeight) {
+		// Refresh captured styles in case Swiper finished sizing after DOMContentLoaded.
+		if (!this.capturedStyles.slideHeight || !this.capturedStyles.imgStyle || !this.capturedStyles.thumbHeight) {
 			this.capturedStyles = this.captureLayoutStyles();
 		}
 		var sig = Resolver.gallerySignature(newItems);
 		if (sig === this.currentSignature) {
+			// Even if signature matches, make sure slide 0 stays active if JetProductGallery tried to jump away.
+			this.ensureSlideZeroActive();
 			return;
 		}
 
@@ -1196,19 +1214,30 @@
 		this.currentSignature = sig;
 
 		var self = this;
-		var mainHtml = newItems
-			.map(function (item, idx) {
-				return self.buildMainSlideHtml(item, idx);
-			})
-			.join('');
-		var thumbsHtml = newItems
-			.map(function (item, idx) {
-				return self.buildThumbSlideHtml(item, idx);
-			})
-			.join('');
+		var mainSlides = newItems.map(function (item, idx) {
+			return self.buildMainSlideHtml(item, idx);
+		});
+		var thumbSlides = newItems.map(function (item, idx) {
+			return self.buildThumbSlideHtml(item, idx);
+		});
 
-		this.updateSwiperSlides(this.$thumbsSlider, thumbsHtml, false, newItems.length);
-		this.updateSwiperSlides(this.$mainSlider, mainHtml, true, newItems.length);
+		this.updateSwiperSlides(this.$thumbsSlider, thumbSlides, false);
+		this.updateSwiperSlides(this.$mainSlider, mainSlides, true);
+	};
+
+	JetGalleryAdapter.prototype.ensureSlideZeroActive = function () {
+		var mainEl = this.$mainSlider.get(0);
+		var swiper = mainEl && mainEl.swiper ? mainEl.swiper : null;
+		if (swiper) {
+			if (swiper.params && swiper.params.loop && this.items.length > 1 && typeof swiper.slideToLoop === 'function') {
+				swiper.slideToLoop(0, 0, false);
+			} else if (typeof swiper.slideTo === 'function') {
+				swiper.slideTo(0, 0, false);
+			}
+		}
+		var $thumbs = this.$thumbsSlider.find('.jet-woo-swiper-control-thumbs__item');
+		$thumbs.removeClass('swiper-slide-thumb-active swiper-slide-active');
+		$thumbs.first().addClass('swiper-slide-thumb-active swiper-slide-active');
 	};
 
 	JetGalleryAdapter.prototype.restoreOriginal = function () {
@@ -1219,12 +1248,19 @@
 		this.currentSignature = '__original__';
 		this.items = (this.config.defaultGallery || []).slice();
 
-		var origCount = this.items.length || 2;
 		if (this.originalThumbSlidesHtml) {
-			this.updateSwiperSlides(this.$thumbsSlider, this.originalThumbSlidesHtml, false, origCount);
+			var $tmpT = $('<div>').html(this.originalThumbSlidesHtml);
+			var origThumbs = $tmpT.children().map(function () {
+				return this.outerHTML;
+			}).get();
+			this.updateSwiperSlides(this.$thumbsSlider, origThumbs, false);
 		}
 		if (this.originalMainSlidesHtml) {
-			this.updateSwiperSlides(this.$mainSlider, this.originalMainSlidesHtml, true, origCount);
+			var $tmpM = $('<div>').html(this.originalMainSlidesHtml);
+			var origMain = $tmpM.children().map(function () {
+				return this.outerHTML;
+			}).get();
+			this.updateSwiperSlides(this.$mainSlider, origMain, true);
 		}
 	};
 
@@ -1271,8 +1307,8 @@
 					swiper.slideTo(idx);
 				}
 			}
-			self.$thumbsSlider.find('.jet-woo-swiper-control-thumbs__item').removeClass('swiper-slide-thumb-active');
-			$(this).addClass('swiper-slide-thumb-active');
+			self.$thumbsSlider.find('.jet-woo-swiper-control-thumbs__item').removeClass('swiper-slide-thumb-active swiper-slide-active');
+			$(this).addClass('swiper-slide-thumb-active swiper-slide-active');
 		});
 
 		// On-demand video playback inside JetProductGallery slides.
@@ -1291,10 +1327,10 @@
 				return;
 			}
 			lastFoundVariation = variation;
-			// Run right after JetProductGallery's own variation listener so our gallery wins cleanly.
+			// Run after JetProductGallery's own variation listener so it doesn't jump back to the parent image.
 			window.setTimeout(function () {
 				applyFromState($f, variation);
-			}, 20);
+			}, 90);
 		});
 
 		$(document).on('hide_variation.avgvJet', formSelector, function () {
@@ -1329,7 +1365,7 @@
 				} else {
 					applyFromState($f, lastFoundVariation);
 				}
-			}, 45);
+			}, 110);
 		});
 
 		$(document).on('reset_data.avgvJet', formSelector, function () {
@@ -1338,7 +1374,9 @@
 				return;
 			}
 			lastFoundVariation = null;
-			self.restoreOriginal();
+			window.setTimeout(function () {
+				self.restoreOriginal();
+			}, 60);
 		});
 	};
 
