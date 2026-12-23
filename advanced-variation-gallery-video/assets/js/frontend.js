@@ -948,12 +948,30 @@
 		this.$mainSlider = $jetRoot.find('.jet-woo-product-gallery-slider').first();
 		this.$thumbsSlider = $jetRoot.find('.jet-woo-swiper-gallery-thumbs').first();
 
-		// Capture original slides HTML so Reset / Clear restores JetProductGallery verbatim.
+		// Capture original slides HTML & exact inline dimensions so vertical/horizontal Swiper layout never shifts.
 		this.originalMainSlidesHtml = this.captureNonDuplicateSlides(this.$mainSlider);
 		this.originalThumbSlidesHtml = this.captureNonDuplicateSlides(this.$thumbsSlider);
+		this.capturedStyles = this.captureLayoutStyles();
 
 		this.bindEvents();
 	}
+
+	JetGalleryAdapter.prototype.captureLayoutStyles = function () {
+		var $sampleSlide = this.$mainSlider.find('.jet-woo-product-gallery__image-item').not('.swiper-slide-duplicate').first();
+		var $sampleImg = $sampleSlide.find('img').first();
+		var $sampleThumb = this.$thumbsSlider.find('.jet-woo-swiper-control-thumbs__item').first();
+
+		var slideHeight = $sampleSlide.length ? ($sampleSlide.get(0).style.height || '') : '';
+		var imgStyle = $sampleImg.length ? ($sampleImg.attr('style') || '') : '';
+		var thumbHeight = $sampleThumb.length ? ($sampleThumb.get(0).style.height || '') : '';
+
+		// If Swiper initialized after DOMContentLoaded, re-capture once on first switch if empty.
+		return {
+			slideHeight: slideHeight,
+			imgStyle: imgStyle,
+			thumbHeight: thumbHeight
+		};
+	};
 
 	JetGalleryAdapter.prototype.captureNonDuplicateSlides = function ($slider) {
 		if (!$slider.length) {
@@ -982,6 +1000,9 @@
 	JetGalleryAdapter.prototype.buildMainSlideHtml = function (item, index) {
 		var attId = item.attachment_id || 0;
 		var isFirst = index === 0;
+		var slideStyleAttr = this.capturedStyles.slideHeight
+			? ' style="height:' + $('<div>').text(this.capturedStyles.slideHeight).html() + ';"'
+			: '';
 
 		if (item.media_type === 'image') {
 			var src = item.full_src || item.src || '';
@@ -990,6 +1011,9 @@
 			var title = $('<div>').text(item.title || '').html();
 			var srcsetAttr = item.srcset ? ' srcset="' + $('<div>').text(item.srcset).html() + '"' : '';
 			var sizesAttr = item.sizes ? ' sizes="' + $('<div>').text(item.sizes).html() + '"' : '';
+			var imgStyleAttr = this.capturedStyles.imgStyle
+				? ' style="' + $('<div>').text(this.capturedStyles.imgStyle).html() + '"'
+				: '';
 			var imgClass = isFirst ? 'wp-post-image' : 'wp-post-gallery';
 
 			return (
@@ -997,7 +1021,9 @@
 				(isFirst ? ' featured' : '') +
 				' swiper-slide" data-attachment-id="' +
 				attId +
-				'">' +
+				'"' +
+				slideStyleAttr +
+				'>' +
 				'<div class="jet-woo-product-gallery__image">' +
 				'<a class="jet-woo-product-gallery__image-link jet-woo-product-gallery__trigger" href="' +
 				$('<div>').text(fullSrc).html() +
@@ -1009,6 +1035,7 @@
 				'"' +
 				srcsetAttr +
 				sizesAttr +
+				imgStyleAttr +
 				' data-src="' +
 				$('<div>').text(fullSrc).html() +
 				'" data-large_image="' +
@@ -1035,7 +1062,9 @@
 		return (
 			'<div class="jet-woo-product-gallery__image-item swiper-slide avgv-jet-video-slide" data-avgv-index="' +
 			index +
-			'">' +
+			'"' +
+			slideStyleAttr +
+			'>' +
 			'<div class="jet-woo-product-gallery__image">' +
 			'<div class="avgv-slide-video" data-avgv-index="' +
 			index +
@@ -1057,6 +1086,9 @@
 		var title = $('<div>').text(item.title || '').html();
 		var isVideo = item.media_type !== 'image';
 		var badge = isVideo ? '<span class="avgv-thumb-play-badge" aria-hidden="true">&#9658;</span>' : '';
+		var thumbStyleAttr = this.capturedStyles.thumbHeight
+			? ' style="height:' + $('<div>').text(this.capturedStyles.thumbHeight).html() + ';"'
+			: '';
 
 		return (
 			'<div data-thumb="' +
@@ -1066,8 +1098,10 @@
 			'" data-avgv-thumb-index="' +
 			index +
 			'" class="jet-woo-swiper-control-thumbs__item swiper-slide' +
-			(index === 0 ? ' swiper-slide-thumb-active' : '') +
-			'">' +
+			(index === 0 ? ' swiper-slide-visible swiper-slide-active swiper-slide-thumb-active' : ' swiper-slide-visible') +
+			'"' +
+			thumbStyleAttr +
+			'>' +
 			'<div class="jet-woo-swiper-control-thumbs__item-image" style="position:relative;">' +
 			'<img src="' +
 			$('<div>').text(thumb).html() +
@@ -1129,8 +1163,10 @@
 				} else if (typeof swiper.slideTo === 'function') {
 					swiper.slideTo(0, 0, false);
 				}
+				if (itemCount <= 1) {
+					$wrapper.css('transform', 'translate3d(0px, 0px, 0px)');
+				}
 			} catch (e) {
-				// Fallback to CSS transform reset if Swiper version differs.
 				$wrapper.css('transform', 'translate3d(0px, 0px, 0px)');
 			}
 		} else {
@@ -1145,6 +1181,10 @@
 	JetGalleryAdapter.prototype.setGallery = function (newItems) {
 		if (!Array.isArray(newItems) || !newItems.length) {
 			return;
+		}
+		// Refresh captured styles on first switch in case Swiper finished sizing after DOMContentLoaded.
+		if (!this.capturedStyles.slideHeight || !this.capturedStyles.thumbHeight) {
+			this.capturedStyles = this.captureLayoutStyles();
 		}
 		var sig = Resolver.gallerySignature(newItems);
 		if (sig === this.currentSignature) {
