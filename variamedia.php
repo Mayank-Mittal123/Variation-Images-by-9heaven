@@ -25,12 +25,6 @@ define( 'VARIAMEDIA_FILE', __FILE__ );
 define( 'VARIAMEDIA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'VARIAMEDIA_URL', plugin_dir_url( __FILE__ ) );
 
-require_once VARIAMEDIA_PATH . 'includes/Admin/Settings.php';
-
-if ( is_admin() ) {
-	\VariaMedia\Admin\Settings::init();
-}
-
 /*
  * Phase 1 & Phase 2 Foundation Stub.
  *
