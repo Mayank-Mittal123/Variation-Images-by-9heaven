@@ -168,11 +168,15 @@ class Frontend {
 		}
 
 		global $post;
-		if ( ! $post ) {
+		$product_id = function_exists( 'get_queried_object_id' ) ? absint( get_queried_object_id() ) : 0;
+		if ( ! $product_id && $post && isset( $post->ID ) ) {
+			$product_id = absint( $post->ID );
+		}
+		if ( ! $product_id ) {
 			return;
 		}
 
-		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $post->ID ) : null;
+		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
 		if ( ! $product || ! $this->product_has_custom_galleries( $product ) ) {
 			return;
 		}

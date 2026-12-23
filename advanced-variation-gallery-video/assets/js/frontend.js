@@ -816,15 +816,16 @@
 
 	AVGVGallery.prototype.bindVariationEvents = function () {
 		var self = this;
-		var $forms = $('form.variations_form[data-product_id="' + this.config.productId + '"]');
-		if (!$forms.length) {
-			$forms = $('form.variations_form');
-		}
-		if (!$forms.length) {
-			return;
-		}
-
+		var formSelector = 'form.variations_form';
 		var lastFoundVariation = null;
+
+		function isTargetForm($form) {
+			var pid = parseInt($form.attr('data-product_id'), 10);
+			if (pid && self.config.productId && pid !== parseInt(self.config.productId, 10)) {
+				return false;
+			}
+			return true;
+		}
 
 		function applyFromState($activeForm, variation) {
 			var state = self.readFormAttributes($activeForm, variation);
@@ -840,17 +841,22 @@
 			self.setGallery(resolved.items);
 		}
 
-		$forms.on('found_variation.avgv show_variation.avgv', function (event, variation) {
-			if (!variation) {
+		$(document).on('found_variation.avgv show_variation.avgv', formSelector, function (event, variation) {
+			var $f = $(this);
+			if (!variation || !isTargetForm($f)) {
 				return;
 			}
 			lastFoundVariation = variation;
-			applyFromState($(this), variation);
+			applyFromState($f, variation);
 		});
 
-		$forms.on('hide_variation.avgv', function () {
+		$(document).on('hide_variation.avgv', formSelector, function () {
+			var $f = $(this);
+			if (!isTargetForm($f)) {
+				return;
+			}
 			lastFoundVariation = null;
-			var state = self.readFormAttributes($(this), null);
+			var state = self.readFormAttributes($f, null);
 
 			// Fully selected invalid variation combination -> do NOT display custom gallery.
 			if (state.totalCount > 0 && state.selectedCount === state.totalCount) {
@@ -867,9 +873,12 @@
 			}
 		});
 
-		$forms.on('woocommerce_variation_has_changed.avgv', function () {
-			var $activeForm = $(this);
-			var state = self.readFormAttributes($activeForm, lastFoundVariation);
+		$(document).on('woocommerce_variation_has_changed.avgv', formSelector, function () {
+			var $f = $(this);
+			if (!isTargetForm($f)) {
+				return;
+			}
+			var state = self.readFormAttributes($f, lastFoundVariation);
 			if (state.selectedCount === 0) {
 				lastFoundVariation = null;
 				self.setGallery(self.config.defaultGallery);
@@ -879,22 +888,28 @@
 			}
 		});
 
-		$forms.on('change.avgv', 'select[name^="attribute_"], input[name^="attribute_"]', function () {
-			var $activeForm = $(this).closest('form.variations_form');
-			// Give WooCommerce/swatch plugins a tick to fire found_variation; if partial, resolve immediately.
+		$(document).on('change.avgv', 'form.variations_form select[name^="attribute_"], form.variations_form input[name^="attribute_"]', function () {
+			var $f = $(this).closest('form.variations_form');
+			if (!$f.length || !isTargetForm($f)) {
+				return;
+			}
 			window.setTimeout(function () {
-				var state = self.readFormAttributes($activeForm, lastFoundVariation);
+				var state = self.readFormAttributes($f, lastFoundVariation);
 				if (state.selectedCount === 0) {
 					lastFoundVariation = null;
 					self.setGallery(self.config.defaultGallery);
-				} else if (!lastFoundVariation) {
-					var resolved = Resolver.resolve(self.config, null, state.attrs);
+				} else {
+					var resolved = Resolver.resolve(self.config, lastFoundVariation, state.attrs);
 					self.setGallery(resolved.items);
 				}
-			}, 30);
+			}, 40);
 		});
 
-		$forms.on('reset_data.avgv', function () {
+		$(document).on('reset_data.avgv', formSelector, function () {
+			var $f = $(this);
+			if (!isTargetForm($f)) {
+				return;
+			}
 			lastFoundVariation = null;
 			self.ajaxSeq++; // Cancel any in-flight AJAX response.
 			self.stopAllVideos();
@@ -903,27 +918,33 @@
 
 		// Sync any preselected default attributes on initial load.
 		window.setTimeout(function () {
-			$forms.each(function () {
+			$(formSelector).each(function () {
 				var $f = $(this);
+				if (!isTargetForm($f)) {
+					return;
+				}
 				var state = self.readFormAttributes($f, lastFoundVariation);
 				if (state.selectedCount > 0) {
 					applyFromState($f, lastFoundVariation);
 					return false;
 				}
 			});
-		}, 150);
+		}, 200);
 	};
 
 	/**
 	 * Build and mount an AVGV gallery shell inside a theme/page-builder gallery container
+	 * (including Crocoblock JetProductGallery 2.x, Elementor Pro, and WooCommerce Blocks)
 	 * when the active theme or builder bypasses single-product/product-image.php.
 	 */
 	function mountIntoThemeContainer(config) {
 		var selectors = [
+			'.elementor-widget-jet-woo-product-gallery-slider .elementor-widget-container',
+			'.elementor-widget-jet-woo-product-gallery-modern .elementor-widget-container',
+			'.elementor-widget-jet-woo-product-gallery-grid .elementor-widget-container',
+			'.elementor-widget-jet-woo-product-gallery-anchor-nav .elementor-widget-container',
 			'.elementor-widget-jet-gallery-slider .elementor-widget-container',
-			'.elementor-widget-jet-gallery-modern .elementor-widget-container',
-			'.elementor-widget-jet-gallery-grid .elementor-widget-container',
-			'.elementor-widget-jet-gallery-anchor-nav .elementor-widget-container',
+			'.wp-block-jet-gallery-gallery-slider',
 			'.jet-woo-product-gallery',
 			'.woocommerce-product-gallery',
 			'.elementor-widget-woocommerce-product-images .elementor-widget-container',
@@ -1024,12 +1045,17 @@
 				lightboxHtml
 		);
 
-		$target.empty().append($shell);
+		// Hide original widget markup non-destructively so JetProductGallery/Swiper JS never errors.
+		$target.children().not('.avgv-gallery').css('display', 'none');
+		$target.append($shell);
 		return $shell;
 	}
 
-	$(function () {
+	function bootAVGVGallery() {
 		if (typeof window.avgvFrontendConfig === 'undefined') {
+			return;
+		}
+		if ($('.avgv-gallery').data('avgv-initialized')) {
 			return;
 		}
 		var $gallery = $('.avgv-gallery').first();
@@ -1039,12 +1065,21 @@
 			autoMounted = $gallery.length > 0;
 		}
 		if ($gallery.length) {
+			$gallery.data('avgv-initialized', true);
 			var instance = new AVGVGallery($gallery, window.avgvFrontendConfig);
 			if (autoMounted) {
 				instance.currentSignature = '';
 				instance.setGallery(window.avgvFrontendConfig.defaultGallery || []);
 			}
 		}
+	}
+
+	$(function () {
+		bootAVGVGallery();
+	});
+
+	$(window).on('elementor/frontend/init load', function () {
+		bootAVGVGallery();
 	});
 
 	return {
