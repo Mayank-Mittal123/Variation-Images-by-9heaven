@@ -816,18 +816,18 @@
 
 	AVGVGallery.prototype.bindVariationEvents = function () {
 		var self = this;
-		var $form = $('form.variations_form[data-product_id="' + this.config.productId + '"]').first();
-		if (!$form.length) {
-			$form = $('form.variations_form').first();
+		var $forms = $('form.variations_form[data-product_id="' + this.config.productId + '"]');
+		if (!$forms.length) {
+			$forms = $('form.variations_form');
 		}
-		if (!$form.length) {
+		if (!$forms.length) {
 			return;
 		}
 
 		var lastFoundVariation = null;
 
-		function applyFromState(variation) {
-			var state = self.readFormAttributes($form, variation);
+		function applyFromState($activeForm, variation) {
+			var state = self.readFormAttributes($activeForm, variation);
 			if (variation && self.config.usesAjaxVariations && !variation.avgv_variation_gallery && self.settings.enableVariationGalleries) {
 				self.fetchAjaxGallery(variation.variation_id || 0, state.attrs);
 				return;
@@ -840,17 +840,17 @@
 			self.setGallery(resolved.items);
 		}
 
-		$form.on('found_variation.avgv show_variation.avgv', function (event, variation) {
+		$forms.on('found_variation.avgv show_variation.avgv', function (event, variation) {
 			if (!variation) {
 				return;
 			}
 			lastFoundVariation = variation;
-			applyFromState(variation);
+			applyFromState($(this), variation);
 		});
 
-		$form.on('hide_variation.avgv', function () {
+		$forms.on('hide_variation.avgv', function () {
 			lastFoundVariation = null;
-			var state = self.readFormAttributes($form, null);
+			var state = self.readFormAttributes($(this), null);
 
 			// Fully selected invalid variation combination -> do NOT display custom gallery.
 			if (state.totalCount > 0 && state.selectedCount === state.totalCount) {
@@ -867,8 +867,9 @@
 			}
 		});
 
-		$form.on('woocommerce_variation_has_changed.avgv', function () {
-			var state = self.readFormAttributes($form, lastFoundVariation);
+		$forms.on('woocommerce_variation_has_changed.avgv', function () {
+			var $activeForm = $(this);
+			var state = self.readFormAttributes($activeForm, lastFoundVariation);
 			if (state.selectedCount === 0) {
 				lastFoundVariation = null;
 				self.setGallery(self.config.defaultGallery);
@@ -878,10 +879,11 @@
 			}
 		});
 
-		$form.on('change.avgv', 'select[name^="attribute_"], input[name^="attribute_"]', function () {
+		$forms.on('change.avgv', 'select[name^="attribute_"], input[name^="attribute_"]', function () {
+			var $activeForm = $(this).closest('form.variations_form');
 			// Give WooCommerce/swatch plugins a tick to fire found_variation; if partial, resolve immediately.
 			window.setTimeout(function () {
-				var state = self.readFormAttributes($form, lastFoundVariation);
+				var state = self.readFormAttributes($activeForm, lastFoundVariation);
 				if (state.selectedCount === 0) {
 					lastFoundVariation = null;
 					self.setGallery(self.config.defaultGallery);
@@ -892,7 +894,7 @@
 			}, 30);
 		});
 
-		$form.on('reset_data.avgv', function () {
+		$forms.on('reset_data.avgv', function () {
 			lastFoundVariation = null;
 			self.ajaxSeq++; // Cancel any in-flight AJAX response.
 			self.stopAllVideos();
@@ -901,10 +903,14 @@
 
 		// Sync any preselected default attributes on initial load.
 		window.setTimeout(function () {
-			var state = self.readFormAttributes($form, lastFoundVariation);
-			if (state.selectedCount > 0) {
-				applyFromState(lastFoundVariation);
-			}
+			$forms.each(function () {
+				var $f = $(this);
+				var state = self.readFormAttributes($f, lastFoundVariation);
+				if (state.selectedCount > 0) {
+					applyFromState($f, lastFoundVariation);
+					return false;
+				}
+			});
 		}, 150);
 	};
 
@@ -914,6 +920,11 @@
 	 */
 	function mountIntoThemeContainer(config) {
 		var selectors = [
+			'.elementor-widget-jet-gallery-slider .elementor-widget-container',
+			'.elementor-widget-jet-gallery-modern .elementor-widget-container',
+			'.elementor-widget-jet-gallery-grid .elementor-widget-container',
+			'.elementor-widget-jet-gallery-anchor-nav .elementor-widget-container',
+			'.jet-woo-product-gallery',
 			'.woocommerce-product-gallery',
 			'.elementor-widget-woocommerce-product-images .elementor-widget-container',
 			'.wc-block-product-gallery',
