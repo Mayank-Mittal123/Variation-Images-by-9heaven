@@ -621,3 +621,46 @@
 	object-fit: contain;
 }
 
+/* Custom & Preset Arrow Icons */
+.avgv-arrow-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+	transition: transform 0.2s ease;
+}
+
+.avgv-arrow-icon svg,
+.avgv-arrow-icon .avgv-icon-svg {
+	display: block;
+	width: 1em;
+	height: 1em;
+}
+
+.avgv-arrow-icon i {
+	font-size: 1em;
+	line-height: 1;
+}
+
+.avgv-nav-btn .avgv-arrow-icon svg,
+.avgv-nav-btn .avgv-arrow-icon i {
+	width: 0.95em;
+	height: 0.95em;
+}
+
+/* Auto-rotate preset horizontal thumbnail arrows into Up/Down on vertical Strip Ends */
+@media (min-width: 769px) {
+	.avgv-thumb-pos-desktop-left .avgv-thumb-arrows-ends .avgv-thumb-nav-auto-rotate .avgv-arrow-icon,
+	.avgv-thumb-pos-desktop-right .avgv-thumb-arrows-ends .avgv-thumb-nav-auto-rotate .avgv-arrow-icon {
+		transform: rotate(90deg);
+	}
+}
+
+@media (max-width: 768px) {
+	.avgv-thumb-pos-mobile-left .avgv-thumb-arrows-ends .avgv-thumb-nav-auto-rotate .avgv-arrow-icon,
+	.avgv-thumb-pos-mobile-right .avgv-thumb-arrows-ends .avgv-thumb-nav-auto-rotate .avgv-arrow-icon {
+		transform: rotate(90deg);
+	}
+}
+
+

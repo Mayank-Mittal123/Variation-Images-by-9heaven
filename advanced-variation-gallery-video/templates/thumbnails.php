@@ -17,19 +17,27 @@ if ( empty( $items ) || ! is_array( $items ) ) {
 	return;
 }
 
-$thumb_visible_desktop = isset( $visible_desktop ) ? max( 1, absint( $visible_desktop ) ) : 4;
-$thumb_arrows_enabled  = isset( $enable_thumb_arrows ) ? (bool) $enable_thumb_arrows : true;
-$thumb_arrow_pos       = isset( $thumb_arrow_position ) ? sanitize_key( $thumb_arrow_position ) : 'sides';
-$needs_thumb_nav       = $thumb_arrows_enabled && ( count( $items ) > $thumb_visible_desktop );
+$thumb_visible_desktop  = isset( $visible_desktop ) ? max( 1, absint( $visible_desktop ) ) : 4;
+$thumb_arrows_enabled   = isset( $enable_thumb_arrows ) ? (bool) $enable_thumb_arrows : true;
+$thumb_arrow_pos        = isset( $thumb_arrow_position ) ? sanitize_key( $thumb_arrow_position ) : 'sides';
+$needs_thumb_nav        = $thumb_arrows_enabled && ( count( $items ) > $thumb_visible_desktop );
+$thumb_icon_auto_rotate = isset( $thumb_icon_auto_rotate ) ? (bool) $thumb_icon_auto_rotate : true;
+$thumb_prev_html        = ! empty( $thumb_prev_icon_html )
+	? $thumb_prev_icon_html
+	: '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+$thumb_next_html        = ! empty( $thumb_next_icon_html )
+	? $thumb_next_icon_html
+	: '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+$thumb_nav_extra_class  = $thumb_icon_auto_rotate ? ' avgv-thumb-nav-auto-rotate' : '';
 ?>
 <div class="avgv-thumbnails-wrap avgv-thumb-arrows-<?php echo esc_attr( $thumb_arrow_pos ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
 	<?php if ( $thumb_arrows_enabled ) : ?>
 		<button type="button"
-			class="avgv-thumb-nav avgv-thumb-prev"
+			class="avgv-thumb-nav avgv-thumb-prev<?php echo esc_attr( $thumb_nav_extra_class ); ?>"
 			aria-label="<?php esc_attr_e( 'Previous thumbnails', 'avgv' ); ?>"
 			<?php echo $needs_thumb_nav ? '' : 'hidden'; ?>
 			disabled>
-			<span aria-hidden="true">&#8592;</span>
+			<span class="avgv-arrow-icon" aria-hidden="true"><?php echo $thumb_prev_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 		</button>
 	<?php endif; ?>
 
@@ -68,10 +76,10 @@ $needs_thumb_nav       = $thumb_arrows_enabled && ( count( $items ) > $thumb_vis
 
 	<?php if ( $thumb_arrows_enabled ) : ?>
 		<button type="button"
-			class="avgv-thumb-nav avgv-thumb-next"
+			class="avgv-thumb-nav avgv-thumb-next<?php echo esc_attr( $thumb_nav_extra_class ); ?>"
 			aria-label="<?php esc_attr_e( 'Next thumbnails', 'avgv' ); ?>"
 			<?php echo $needs_thumb_nav ? '' : 'hidden'; ?>>
-			<span aria-hidden="true">&#8594;</span>
+			<span class="avgv-arrow-icon" aria-hidden="true"><?php echo $thumb_next_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 		</button>
 	<?php endif; ?>
 </div>

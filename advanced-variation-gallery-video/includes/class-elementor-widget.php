@@ -338,6 +338,63 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'thumb_arrow_icon_style',
+			array(
+				'label'     => __( 'Thumbnail Arrow Icon', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => 'arrow',
+				'options'   => array(
+					'arrow'   => __( 'Arrow (← → / ↑ ↓)', 'avgv' ),
+					'chevron' => __( 'Chevron (‹ › / ∧ ∨)', 'avgv' ),
+					'angle'   => __( 'Bold Angle (❮ ❯)', 'avgv' ),
+					'caret'   => __( 'Caret / Triangle (◀ ▶ / ▲ ▼)', 'avgv' ),
+					'custom'  => __( 'Custom Icon', 'avgv' ),
+				),
+				'condition' => array(
+					'gallery_layout'      => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails'   => 'yes',
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_prev_icon',
+			array(
+				'label'     => __( 'Thumbnail Previous Icon', 'avgv' ),
+				'type'      => $controls_manager::ICONS,
+				'default'   => array(
+					'value'   => 'fas fa-chevron-up',
+					'library' => 'fa-solid',
+				),
+				'condition' => array(
+					'gallery_layout'         => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails'      => 'yes',
+					'enable_thumb_arrows'    => 'yes',
+					'thumb_arrow_icon_style' => 'custom',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_next_icon',
+			array(
+				'label'     => __( 'Thumbnail Next Icon', 'avgv' ),
+				'type'      => $controls_manager::ICONS,
+				'default'   => array(
+					'value'   => 'fas fa-chevron-down',
+					'library' => 'fa-solid',
+				),
+				'condition' => array(
+					'gallery_layout'         => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails'      => 'yes',
+					'enable_thumb_arrows'    => 'yes',
+					'thumb_arrow_icon_style' => 'custom',
+				),
+			)
+		);
+
+		$this->add_control(
 			'thumb_aspect_ratio',
 			array(
 				'label'     => __( 'Thumbnail Aspect Ratio', 'avgv' ),
@@ -554,6 +611,57 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'main_arrow_icon_style',
+			array(
+				'label'     => __( 'Main Arrow Icon', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => 'angle',
+				'options'   => array(
+					'angle'   => __( 'Bold Angle (❮ ❯)', 'avgv' ),
+					'chevron' => __( 'Chevron (‹ ›)', 'avgv' ),
+					'arrow'   => __( 'Arrow (← →)', 'avgv' ),
+					'caret'   => __( 'Caret / Triangle (◀ ▶)', 'avgv' ),
+					'custom'  => __( 'Custom Icon', 'avgv' ),
+				),
+				'condition' => array(
+					'enable_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'main_prev_icon',
+			array(
+				'label'     => __( 'Previous Arrow Icon', 'avgv' ),
+				'type'      => $controls_manager::ICONS,
+				'default'   => array(
+					'value'   => 'fas fa-chevron-left',
+					'library' => 'fa-solid',
+				),
+				'condition' => array(
+					'enable_arrows'         => 'yes',
+					'main_arrow_icon_style' => 'custom',
+				),
+			)
+		);
+
+		$this->add_control(
+			'main_next_icon',
+			array(
+				'label'     => __( 'Next Arrow Icon', 'avgv' ),
+				'type'      => $controls_manager::ICONS,
+				'default'   => array(
+					'value'   => 'fas fa-chevron-right',
+					'library' => 'fa-solid',
+				),
+				'condition' => array(
+					'enable_arrows'         => 'yes',
+					'main_arrow_icon_style' => 'custom',
+				),
+			)
+		);
+
+		$this->add_control(
 			'arrow_bg_color',
 			array(
 				'label'     => __( 'Button Background', 'avgv' ),
@@ -759,12 +867,21 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 						?>
 					</div>
 
+					<?php
+					$main_arrow_style  = sanitize_key( $w['main_arrow_icon_style'] ?? 'angle' );
+					$thumb_arrow_style = sanitize_key( $w['thumb_arrow_icon_style'] ?? 'arrow' );
+					$main_prev_html    = $this->render_arrow_icon_html( $main_arrow_style, 'prev', $w['main_prev_icon'] ?? array() );
+					$main_next_html    = $this->render_arrow_icon_html( $main_arrow_style, 'next', $w['main_next_icon'] ?? array() );
+					$thumb_prev_icon_html   = $this->render_arrow_icon_html( $thumb_arrow_style, 'prev', $w['thumb_prev_icon'] ?? array() );
+					$thumb_next_icon_html   = $this->render_arrow_icon_html( $thumb_arrow_style, 'next', $w['thumb_next_icon'] ?? array() );
+					$thumb_icon_auto_rotate = ( 'custom' !== $thumb_arrow_style );
+					?>
 					<?php if ( $enable_arrows && $is_slider_desktop ) : ?>
 						<button type="button" class="avgv-nav-btn avgv-nav-prev" aria-label="<?php esc_attr_e( 'Previous media', 'avgv' ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
-							<span aria-hidden="true">&#10094;</span>
+							<span class="avgv-arrow-icon" aria-hidden="true"><?php echo $main_prev_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 						</button>
 						<button type="button" class="avgv-nav-btn avgv-nav-next" aria-label="<?php esc_attr_e( 'Next media', 'avgv' ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
-							<span aria-hidden="true">&#10095;</span>
+							<span class="avgv-arrow-icon" aria-hidden="true"><?php echo $main_next_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 						</button>
 					<?php endif; ?>
 
@@ -796,6 +913,50 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Render preset SVG or custom Elementor icon HTML for gallery navigation arrows.
+	 *
+	 * @param string $style       Icon style key (angle|chevron|arrow|caret|custom).
+	 * @param string $direction   Arrow direction (prev|next).
+	 * @param array  $custom_icon Elementor ICONS control value.
+	 * @return string Safe HTML markup.
+	 */
+	private function render_arrow_icon_html( $style, $direction = 'prev', $custom_icon = array() ) {
+		if ( 'custom' === $style && ! empty( $custom_icon['value'] ) && class_exists( '\Elementor\Icons_Manager' ) ) {
+			ob_start();
+			\Elementor\Icons_Manager::render_icon( $custom_icon, array( 'aria-hidden' => 'true' ) );
+			$rendered = trim( (string) ob_get_clean() );
+			if ( '' !== $rendered ) {
+				return $rendered;
+			}
+		}
+
+		$is_prev = ( 'prev' === $direction );
+
+		switch ( $style ) {
+			case 'arrow':
+				return $is_prev
+					? '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>'
+					: '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+
+			case 'chevron':
+				return $is_prev
+					? '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>'
+					: '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+
+			case 'caret':
+				return $is_prev
+					? '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="currentColor"><polygon points="15 6 7 12 15 18"/></svg>'
+					: '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="currentColor"><polygon points="9 6 17 12 9 18"/></svg>';
+
+			case 'angle':
+			default:
+				return $is_prev
+					? '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>'
+					: '<svg class="avgv-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+		}
 	}
 
 	/**
