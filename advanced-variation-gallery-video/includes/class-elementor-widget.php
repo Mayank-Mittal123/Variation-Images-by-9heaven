@@ -769,7 +769,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		if ( ! $product ) {
 			if ( class_exists( '\Elementor\Plugin' ) && \Elementor\Plugin::$instance->editor->is_edit_mode() ) {
 				echo '<div class="avgv-elementor-placeholder" style="padding:32px;text-align:center;border:1px dashed #c3c4c7;background:#f8f8f8;">'
-					. esc_html__( 'Advanced Variation Gallery: Preview appears on variable product templates.', 'avgv' )
+					. esc_html__( 'Smart Variation Gallery: Preview appears on variable product templates.', 'avgv' )
 					. '</div>';
 			}
 			return;
