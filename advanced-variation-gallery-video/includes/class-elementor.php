@@ -45,6 +45,13 @@ class Elementor_Integration {
 	}
 
 	/**
+	 * Whether widget has already been registered.
+	 *
+	 * @var bool
+	 */
+	private $widget_registered = false;
+
+	/**
 	 * Hook into Elementor if it is loaded.
 	 *
 	 * @return void
@@ -55,6 +62,7 @@ class Elementor_Integration {
 		}
 
 		add_action( 'elementor/widgets/register', array( $this, 'register_widgets' ) );
+		add_action( 'elementor/widgets/widgets_registered', array( $this, 'register_widgets_legacy' ) );
 		add_action( 'elementor/frontend/after_register_styles', array( $this, 'register_assets' ) );
 		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_assets' ) );
 	}
@@ -82,13 +90,13 @@ class Elementor_Integration {
 	}
 
 	/**
-	 * Register the Advanced Variation Gallery Elementor widget.
+	 * Register the Advanced Variation Gallery Elementor widget (Elementor 3.5+).
 	 *
 	 * @param \Elementor\Widgets_Manager $widgets_manager Elementor widgets manager.
 	 * @return void
 	 */
 	public function register_widgets( $widgets_manager ) {
-		if ( ! class_exists( '\Elementor\Widget_Base' ) ) {
+		if ( $this->widget_registered || ! class_exists( '\Elementor\Widget_Base' ) ) {
 			return;
 		}
 
@@ -96,8 +104,26 @@ class Elementor_Integration {
 
 		if ( method_exists( $widgets_manager, 'register' ) ) {
 			$widgets_manager->register( new Elementor_Widget() );
+			$this->widget_registered = true;
 		} elseif ( method_exists( $widgets_manager, 'register_widget_type' ) ) {
 			$widgets_manager->register_widget_type( new Elementor_Widget() );
+			$this->widget_registered = true;
+		}
+	}
+
+	/**
+	 * Legacy fallback registration for Elementor < 3.5.
+	 *
+	 * @return void
+	 */
+	public function register_widgets_legacy() {
+		if ( $this->widget_registered || ! class_exists( '\Elementor\Plugin' ) ) {
+			return;
+		}
+
+		$widgets_manager = \Elementor\Plugin::instance()->widgets_manager;
+		if ( $widgets_manager ) {
+			$this->register_widgets( $widgets_manager );
 		}
 	}
 }

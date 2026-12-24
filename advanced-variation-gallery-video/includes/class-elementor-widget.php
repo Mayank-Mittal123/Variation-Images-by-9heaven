@@ -50,10 +50,13 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 	/**
 	 * Widget categories.
 	 *
+	 * Places 'general' first so the widget is always visible in Elementor Free,
+	 * Elementor Pro, and Crocoblock JetWooBuilder templates.
+	 *
 	 * @return array
 	 */
 	public function get_categories() {
-		return array( 'woocommerce-elements-single', 'general' );
+		return array( 'general', 'woocommerce-elements-single' );
 	}
 
 	/**
@@ -62,7 +65,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 	 * @return array
 	 */
 	public function get_keywords() {
-		return array( 'woocommerce', 'product', 'gallery', 'variation', 'video', 'images', 'slider', 'grid', 'avgv' );
+		return array( 'advance', 'advanced', 'woocommerce', 'product', 'gallery', 'variation', 'video', 'images', 'slider', 'grid', 'avgv' );
 	}
 
 	/**
