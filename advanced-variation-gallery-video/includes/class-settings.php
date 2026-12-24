@@ -375,7 +375,7 @@ class Settings {
 		}
 		?>
 		<div class="wrap avgv-settings-wrap">
-			<h1><?php esc_html_e( 'Advanced Variation Gallery & Video', 'avgv' ); ?></h1>
+			<h1><?php esc_html_e( 'Smart Variation Gallery', 'avgv' ); ?></h1>
 
 			<?php settings_errors(); ?>
 

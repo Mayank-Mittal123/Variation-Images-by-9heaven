@@ -1,4 +1,4 @@
-=== Advanced Variation Gallery & Video ===
+=== Smart Variation Gallery ===
 Contributors: 9heaven
 Tags: woocommerce, variation gallery, product video, attribute gallery, wildcard gallery
 Requires at least: 5.8

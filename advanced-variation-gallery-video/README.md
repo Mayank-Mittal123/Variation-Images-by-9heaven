@@ -1,7 +1,7 @@
-# Advanced Variation Gallery & Video for WooCommerce
+# Smart Variation Gallery for WooCommerce
 
-**Version:** 1.0.0  
-**Author:** 9heaven  
+**Version:** 1.2.2  
+**Author:** [9heaven](https://www.9heaven.in/)  
 **Text Domain:** `avgv`  
 **License:** GPL v2 or later  
 **Requires:** WordPress 5.8+, WooCommerce 6.0+, PHP 7.4+

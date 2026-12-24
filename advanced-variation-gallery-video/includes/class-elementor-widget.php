@@ -35,7 +35,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 	 * @return string
 	 */
 	public function get_title() {
-		return __( 'Advanced Variation Gallery', 'avgv' );
+		return __( 'Smart Variation Gallery', 'avgv' );
 	}
 
 	/**
@@ -65,7 +65,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 	 * @return array
 	 */
 	public function get_keywords() {
-		return array( 'advance', 'advanced', 'woocommerce', 'product', 'gallery', 'variation', 'video', 'images', 'slider', 'grid', 'avgv' );
+		return array( 'smart', 'advance', 'advanced', 'woocommerce', 'product', 'gallery', 'variation', 'video', 'images', 'slider', 'grid', 'avgv' );
 	}
 
 	/**
