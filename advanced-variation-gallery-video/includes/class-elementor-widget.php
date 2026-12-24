@@ -1,0 +1,737 @@
+<?php
+/**
+ * Elementor Widget: Advanced Variation Gallery.
+ *
+ * Provides visual Elementor controls for choosing between multiple product gallery
+ * layouts (Slider Bottom/Left/Right, 2-Column Grid, 3-Column Grid, Vertical Stack,
+ * Modern Hero) plus aspect ratios, thumbnail sizing, arrows, zoom, and lightbox styling.
+ *
+ * @package AVGV
+ */
+
+namespace AVGV;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class Elementor_Widget
+ */
+class Elementor_Widget extends \Elementor\Widget_Base {
+
+	/**
+	 * Widget slug.
+	 *
+	 * @return string
+	 */
+	public function get_name() {
+		return 'avgv_product_gallery';
+	}
+
+	/**
+	 * Widget display title.
+	 *
+	 * @return string
+	 */
+	public function get_title() {
+		return __( 'Advanced Variation Gallery', 'avgv' );
+	}
+
+	/**
+	 * Widget icon.
+	 *
+	 * @return string
+	 */
+	public function get_icon() {
+		return 'eicon-product-images';
+	}
+
+	/**
+	 * Widget categories.
+	 *
+	 * @return array
+	 */
+	public function get_categories() {
+		return array( 'woocommerce-elements-single', 'general' );
+	}
+
+	/**
+	 * Search keywords in Elementor panel.
+	 *
+	 * @return array
+	 */
+	public function get_keywords() {
+		return array( 'woocommerce', 'product', 'gallery', 'variation', 'video', 'images', 'slider', 'grid', 'avgv' );
+	}
+
+	/**
+	 * Styles required by this widget.
+	 *
+	 * @return array
+	 */
+	public function get_style_depends() {
+		return array( 'avgv-frontend' );
+	}
+
+	/**
+	 * Scripts required by this widget.
+	 *
+	 * @return array
+	 */
+	public function get_script_depends() {
+		return array( 'avgv-frontend' );
+	}
+
+	/**
+	 * Register Elementor Content and Style controls.
+	 *
+	 * @return void
+	 */
+	protected function register_controls() {
+		$controls_manager = '\Elementor\Controls_Manager';
+
+		// =====================================================================
+		// CONTENT TAB: Gallery Layout
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_layout',
+			array(
+				'label' => __( 'Gallery Layout', 'avgv' ),
+				'tab'   => $controls_manager::TAB_CONTENT,
+			)
+		);
+
+		$this->add_control(
+			'gallery_layout',
+			array(
+				'label'   => __( 'Desktop Layout', 'avgv' ),
+				'type'    => $controls_manager::SELECT,
+				'default' => 'slider-bottom',
+				'options' => array(
+					'slider-bottom' => __( 'Slider + Bottom Thumbnails', 'avgv' ),
+					'slider-left'   => __( 'Slider + Left Vertical Thumbnails', 'avgv' ),
+					'slider-right'  => __( 'Slider + Right Vertical Thumbnails', 'avgv' ),
+					'grid-2'        => __( '2-Column Grid', 'avgv' ),
+					'grid-3'        => __( '3-Column Grid', 'avgv' ),
+					'stacked'       => __( 'Vertical Stacked List', 'avgv' ),
+					'modern-hero'   => __( 'Modern Hero (1 Large + 2-Col Below)', 'avgv' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'mobile_layout',
+			array(
+				'label'   => __( 'Mobile Layout', 'avgv' ),
+				'type'    => $controls_manager::SELECT,
+				'default' => 'slider-bottom',
+				'options' => array(
+					'slider-bottom' => __( 'Slider + Bottom Thumbnails', 'avgv' ),
+					'slider-left'   => __( 'Slider + Left Thumbnails', 'avgv' ),
+					'slider-right'  => __( 'Slider + Right Thumbnails', 'avgv' ),
+					'stacked'       => __( 'Vertical Stacked List', 'avgv' ),
+					'grid-2'        => __( '2-Column Grid', 'avgv' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'transition_effect',
+			array(
+				'label'     => __( 'Transition Effect', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => 'fade',
+				'options'   => array(
+					'fade'  => __( 'Fade', 'avgv' ),
+					'slide' => __( 'Slide', 'avgv' ),
+					'none'  => __( 'None', 'avgv' ),
+				),
+				'condition' => array(
+					'gallery_layout' => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'image_aspect_ratio',
+			array(
+				'label'   => __( 'Image Aspect Ratio', 'avgv' ),
+				'type'    => $controls_manager::SELECT,
+				'default' => 'auto',
+				'options' => array(
+					'auto' => __( 'Natural (Auto)', 'avgv' ),
+					'1-1'  => __( 'Square (1:1)', 'avgv' ),
+					'3-4'  => __( 'Portrait (3:4)', 'avgv' ),
+					'2-3'  => __( 'Tall Portrait (2:3)', 'avgv' ),
+					'4-3'  => __( 'Landscape (4:3)', 'avgv' ),
+					'16-9' => __( 'Widescreen (16:9)', 'avgv' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'image_fit',
+			array(
+				'label'     => __( 'Image Fit', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => 'cover',
+				'options'   => array(
+					'cover'   => __( 'Cover (Fill Frame)', 'avgv' ),
+					'contain' => __( 'Contain (No Cropping)', 'avgv' ),
+				),
+				'condition' => array(
+					'image_aspect_ratio!' => 'auto',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		// =====================================================================
+		// CONTENT TAB: Gallery Features
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_features',
+			array(
+				'label' => __( 'Gallery Features', 'avgv' ),
+				'tab'   => $controls_manager::TAB_CONTENT,
+			)
+		);
+
+		$this->add_control(
+			'display_mode',
+			array(
+				'label'   => __( 'Variation Display Mode', 'avgv' ),
+				'type'    => $controls_manager::SELECT,
+				'default' => 'inherit',
+				'options' => array(
+					'inherit' => __( 'Use Product / Global Setting', 'avgv' ),
+					'replace' => __( 'Replace Product Gallery', 'avgv' ),
+					'append'  => __( 'Append Original Product Gallery', 'avgv' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'enable_zoom',
+			array(
+				'label'        => __( 'Enable Image Zoom', 'avgv' ),
+				'type'         => $controls_manager::SWITCHER,
+				'label_on'     => __( 'Yes', 'avgv' ),
+				'label_off'    => __( 'No', 'avgv' ),
+				'return_value' => 'yes',
+				'default'      => 'yes',
+			)
+		);
+
+		$this->add_control(
+			'enable_lightbox',
+			array(
+				'label'        => __( 'Enable Fullscreen Lightbox', 'avgv' ),
+				'type'         => $controls_manager::SWITCHER,
+				'label_on'     => __( 'Yes', 'avgv' ),
+				'label_off'    => __( 'No', 'avgv' ),
+				'return_value' => 'yes',
+				'default'      => 'yes',
+			)
+		);
+
+		$this->add_control(
+			'enable_arrows',
+			array(
+				'label'        => __( 'Navigation Arrows', 'avgv' ),
+				'type'         => $controls_manager::SWITCHER,
+				'label_on'     => __( 'Show', 'avgv' ),
+				'label_off'    => __( 'Hide', 'avgv' ),
+				'return_value' => 'yes',
+				'default'      => 'yes',
+				'condition'    => array(
+					'gallery_layout' => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'enable_thumbnails',
+			array(
+				'label'        => __( 'Thumbnail Strip', 'avgv' ),
+				'type'         => $controls_manager::SWITCHER,
+				'label_on'     => __( 'Show', 'avgv' ),
+				'label_off'    => __( 'Hide', 'avgv' ),
+				'return_value' => 'yes',
+				'default'      => 'yes',
+				'condition'    => array(
+					'gallery_layout' => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+				),
+			)
+		);
+
+		$this->add_control(
+			'visible_thumbs_desktop',
+			array(
+				'label'     => __( 'Visible Thumbnails (Desktop)', 'avgv' ),
+				'type'      => $controls_manager::NUMBER,
+				'min'       => 2,
+				'max'       => 10,
+				'default'   => 4,
+				'condition' => array(
+					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'visible_thumbs_mobile',
+			array(
+				'label'     => __( 'Visible Thumbnails (Mobile)', 'avgv' ),
+				'type'      => $controls_manager::NUMBER,
+				'min'       => 2,
+				'max'       => 8,
+				'default'   => 4,
+				'condition' => array(
+					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails' => 'yes',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		// =====================================================================
+		// STYLE TAB: Main Gallery & Grid
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_style_main',
+			array(
+				'label' => __( 'Main Image & Grid', 'avgv' ),
+				'tab'   => $controls_manager::TAB_STYLE,
+			)
+		);
+
+		$this->add_responsive_control(
+			'gallery_gap',
+			array(
+				'label'      => __( 'Image / Grid Gap', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 48,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 12,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-grid-gap: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'main_border_radius',
+			array(
+				'label'      => __( 'Border Radius', 'avgv' ),
+				'type'       => $controls_manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-main-stage, {{WRAPPER}} .avgv-grid-item' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'main_bg_color',
+			array(
+				'label'     => __( 'Background Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#f8f8f8',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-main-stage, {{WRAPPER}} .avgv-grid-item' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		// =====================================================================
+		// STYLE TAB: Thumbnails
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_style_thumbs',
+			array(
+				'label'     => __( 'Thumbnails', 'avgv' ),
+				'tab'       => $controls_manager::TAB_STYLE,
+				'condition' => array(
+					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_width',
+			array(
+				'label'      => __( 'Thumbnail Column Width (Left/Right)', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 48,
+						'max' => 180,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 86,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-width: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_spacing',
+			array(
+				'label'      => __( 'Thumbnail Spacing', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 36,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 10,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-spacing: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_border_radius',
+			array(
+				'label'      => __( 'Thumbnail Border Radius', 'avgv' ),
+				'type'       => $controls_manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-thumb-btn' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_active_border_color',
+			array(
+				'label'     => __( 'Active Thumbnail Border Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#111111',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-item.is-active .avgv-thumb-btn' => 'border-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		// =====================================================================
+		// STYLE TAB: Navigation Arrows & Lightbox Trigger
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_style_arrows',
+			array(
+				'label' => __( 'Arrows & Lightbox Button', 'avgv' ),
+				'tab'   => $controls_manager::TAB_STYLE,
+			)
+		);
+
+		$this->add_control(
+			'arrow_bg_color',
+			array(
+				'label'     => __( 'Button Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => 'rgba(255,255,255,0.88)',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'arrow_color',
+			array(
+				'label'     => __( 'Icon Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#111111',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'arrow_size',
+			array(
+				'label'      => __( 'Button Size', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 28,
+						'max' => 56,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 38,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+	}
+
+	/**
+	 * Resolve current WooCommerce product for live page or Elementor editor preview.
+	 *
+	 * @return \WC_Product|null
+	 */
+	private function get_current_product() {
+		global $product, $post;
+
+		if ( $product && is_object( $product ) && method_exists( $product, 'get_id' ) ) {
+			return $product;
+		}
+
+		if ( function_exists( 'wc_get_product' ) ) {
+			$queried_id = function_exists( 'get_queried_object_id' ) ? absint( get_queried_object_id() ) : 0;
+			if ( $queried_id ) {
+				$maybe = wc_get_product( $queried_id );
+				if ( $maybe ) {
+					return $maybe;
+				}
+			}
+
+			if ( $post && isset( $post->ID ) ) {
+				$maybe = wc_get_product( absint( $post->ID ) );
+				if ( $maybe ) {
+					return $maybe;
+				}
+			}
+
+			// In Elementor editor preview, pick the most recent variable product for a realistic preview.
+			if ( class_exists( '\Elementor\Plugin' ) && \Elementor\Plugin::$instance->editor->is_edit_mode() ) {
+				$sample_ids = wc_get_products(
+					array(
+						'type'   => 'variable',
+						'limit'  => 1,
+						'status' => 'publish',
+						'return' => 'ids',
+					)
+				);
+				if ( ! empty( $sample_ids ) ) {
+					return wc_get_product( absint( $sample_ids[0] ) );
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Render the Elementor gallery widget on the frontend and editor preview.
+	 *
+	 * @return void
+	 */
+	protected function render() {
+		$product = $this->get_current_product();
+		$plugin  = Plugin::instance();
+
+		if ( ! $product ) {
+			if ( class_exists( '\Elementor\Plugin' ) && \Elementor\Plugin::$instance->editor->is_edit_mode() ) {
+				echo '<div class="avgv-elementor-placeholder" style="padding:32px;text-align:center;border:1px dashed #c3c4c7;background:#f8f8f8;">'
+					. esc_html__( 'Advanced Variation Gallery: Preview appears on variable product templates.', 'avgv' )
+					. '</div>';
+			}
+			return;
+		}
+
+		// Ensure frontend assets + config payload are enqueued even on custom Elementor templates.
+		if ( $plugin->frontend ) {
+			$plugin->frontend->enqueue_assets_for_product( $product, true );
+		}
+
+		$w                 = $this->get_settings_for_display();
+		$desktop_layout    = sanitize_key( $w['gallery_layout'] ?? 'slider-bottom' );
+		$mobile_layout     = sanitize_key( $w['mobile_layout'] ?? 'slider-bottom' );
+		$transition        = sanitize_key( $w['transition_effect'] ?? 'fade' );
+		$aspect_ratio      = sanitize_key( $w['image_aspect_ratio'] ?? 'auto' );
+		$image_fit         = sanitize_key( $w['image_fit'] ?? 'cover' );
+		$display_mode      = sanitize_key( $w['display_mode'] ?? 'inherit' );
+		$enable_zoom       = 'yes' === ( $w['enable_zoom'] ?? 'yes' );
+		$enable_lightbox   = 'yes' === ( $w['enable_lightbox'] ?? 'yes' );
+		$enable_arrows     = 'yes' === ( $w['enable_arrows'] ?? 'yes' );
+		$enable_thumbnails = 'yes' === ( $w['enable_thumbnails'] ?? 'yes' );
+		$visible_desktop   = max( 2, min( 10, absint( $w['visible_thumbs_desktop'] ?? 4 ) ) );
+		$visible_mobile    = max( 2, min( 8, absint( $w['visible_thumbs_mobile'] ?? 4 ) ) );
+
+		$is_slider_desktop = in_array( $desktop_layout, array( 'slider-bottom', 'slider-left', 'slider-right' ), true );
+		$thumb_pos_desktop = $is_slider_desktop ? str_replace( 'slider-', '', $desktop_layout ) : 'bottom';
+		$is_slider_mobile  = in_array( $mobile_layout, array( 'slider-bottom', 'slider-left', 'slider-right' ), true );
+		$thumb_pos_mobile  = $is_slider_mobile ? str_replace( 'slider-', '', $mobile_layout ) : 'bottom';
+
+		$default_attrs = method_exists( $product, 'get_default_attributes' ) ? (array) $product->get_default_attributes() : array();
+		$initial       = $plugin->gallery_resolver->resolve( $product, 0, $default_attrs );
+		$items         = ! empty( $initial['items'] ) ? $initial['items'] : array( $plugin->media_manager->get_placeholder_item() );
+
+		$wrapper_classes = array(
+			'woocommerce-product-gallery',
+			'avgv-gallery',
+			'avgv-elementor-widget-gallery',
+			'avgv-layout-' . $desktop_layout,
+			'avgv-mobile-layout-' . $mobile_layout,
+			'avgv-thumb-pos-desktop-' . $thumb_pos_desktop,
+			'avgv-thumb-pos-mobile-' . $thumb_pos_mobile,
+			'avgv-transition-' . $transition,
+			'avgv-ratio-' . $aspect_ratio,
+			'avgv-fit-' . $image_fit,
+			$enable_zoom ? 'avgv-zoom-enabled' : 'avgv-zoom-disabled',
+		);
+
+		$widget_overrides = array(
+			'layout'               => $desktop_layout,
+			'mobileLayout'         => $mobile_layout,
+			'enableZoom'           => $enable_zoom,
+			'enableLightbox'       => $enable_lightbox,
+			'enableArrows'         => $enable_arrows && $is_slider_desktop,
+			'enableThumbnails'     => $enable_thumbnails && $is_slider_desktop,
+			'desktopVisibleThumbs' => $visible_desktop,
+			'mobileVisibleThumbs'  => $visible_mobile,
+		);
+		if ( in_array( $display_mode, array( 'replace', 'append' ), true ) ) {
+			$widget_overrides['displayMode'] = $display_mode;
+		}
+
+		$inline_vars = sprintf(
+			'--avgv-visible-desktop:%d;--avgv-visible-mobile:%d;',
+			$visible_desktop,
+			$visible_mobile
+		);
+		?>
+		<div class="<?php echo esc_attr( implode( ' ', array_map( 'sanitize_html_class', $wrapper_classes ) ) ); ?>"
+			data-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>"
+			data-widget-settings="<?php echo esc_attr( wp_json_encode( $widget_overrides ) ); ?>"
+			style="<?php echo esc_attr( $inline_vars ); ?>"
+			role="region"
+			aria-label="<?php esc_attr_e( 'Product gallery', 'avgv' ); ?>">
+
+			<div class="avgv-gallery-layout">
+				<div class="avgv-main-stage">
+					<div class="avgv-slides-viewport" tabindex="0">
+						<?php
+						if ( $is_slider_desktop ) {
+							$first_item = $items[0];
+							$this->render_media_item( $first_item, 0, true );
+						} else {
+							foreach ( $items as $idx => $item ) {
+								$this->render_media_item( $item, $idx, false );
+							}
+						}
+						?>
+					</div>
+
+					<?php if ( $enable_arrows && $is_slider_desktop ) : ?>
+						<button type="button" class="avgv-nav-btn avgv-nav-prev" aria-label="<?php esc_attr_e( 'Previous media', 'avgv' ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
+							<span aria-hidden="true">&#10094;</span>
+						</button>
+						<button type="button" class="avgv-nav-btn avgv-nav-next" aria-label="<?php esc_attr_e( 'Next media', 'avgv' ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
+							<span aria-hidden="true">&#10095;</span>
+						</button>
+					<?php endif; ?>
+
+					<?php if ( $enable_lightbox && $is_slider_desktop ) : ?>
+						<button type="button" class="avgv-lightbox-trigger" aria-label="<?php esc_attr_e( 'Open fullscreen view', 'avgv' ); ?>">
+							<span aria-hidden="true">&#x26F6;</span>
+						</button>
+					<?php endif; ?>
+				</div>
+
+				<?php
+				if ( $enable_thumbnails && $is_slider_desktop ) {
+					include AVGV_PLUGIN_DIR . 'templates/thumbnails.php';
+				}
+				?>
+			</div>
+
+			<?php if ( $enable_lightbox ) : ?>
+				<div class="avgv-lightbox" hidden role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Product media viewer', 'avgv' ); ?>">
+					<div class="avgv-lightbox-backdrop"></div>
+					<div class="avgv-lightbox-dialog">
+						<button type="button" class="avgv-lightbox-close" aria-label="<?php esc_attr_e( 'Close fullscreen view', 'avgv' ); ?>">&times;</button>
+						<button type="button" class="avgv-lightbox-prev" aria-label="<?php esc_attr_e( 'Previous media', 'avgv' ); ?>">&#10094;</button>
+						<div class="avgv-lightbox-content"></div>
+						<button type="button" class="avgv-lightbox-next" aria-label="<?php esc_attr_e( 'Next media', 'avgv' ); ?>">&#10095;</button>
+						<div class="avgv-lightbox-counter" aria-live="polite"></div>
+					</div>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render a single image or video slide/grid item.
+	 *
+	 * @param array $item      Hydrated media item.
+	 * @param int   $index     Slide index.
+	 * @param bool  $is_slider Whether rendering in slider mode.
+	 * @return void
+	 */
+	private function render_media_item( array $item, $index, $is_slider ) {
+		$item_class = $is_slider ? 'avgv-slide is-active' : 'avgv-slide avgv-grid-item is-active';
+
+		if ( 'image' === ( $item['media_type'] ?? 'image' ) ) :
+			?>
+			<div class="<?php echo esc_attr( $item_class ); ?>" data-index="<?php echo esc_attr( (string) $index ); ?>" data-media-type="image">
+				<img class="avgv-main-image <?php echo 0 === (int) $index ? 'wp-post-image' : ''; ?>"
+					src="<?php echo esc_url( $item['src'] ); ?>"
+					<?php if ( ! empty( $item['srcset'] ) ) : ?>
+						srcset="<?php echo esc_attr( $item['srcset'] ); ?>"
+					<?php endif; ?>
+					<?php if ( ! empty( $item['sizes'] ) ) : ?>
+						sizes="<?php echo esc_attr( $item['sizes'] ); ?>"
+					<?php endif; ?>
+					data-full-src="<?php echo esc_url( $item['full_src'] ?? $item['src'] ); ?>"
+					alt="<?php echo esc_attr( $item['alt'] ?? '' ); ?>"
+					<?php echo $index > 0 ? 'loading="lazy"' : ''; ?>
+					decoding="async" />
+			</div>
+			<?php
+		else :
+			?>
+			<div class="<?php echo esc_attr( $item_class . ' avgv-slide-video' ); ?>" data-index="<?php echo esc_attr( (string) $index ); ?>" data-media-type="<?php echo esc_attr( $item['media_type'] ); ?>">
+				<div class="avgv-video-facade">
+					<?php if ( ! empty( $item['poster_url'] ) ) : ?>
+						<img class="avgv-video-poster" src="<?php echo esc_url( $item['poster_url'] ); ?>" alt="<?php echo esc_attr( $item['alt'] ?? '' ); ?>" />
+					<?php endif; ?>
+					<button type="button" class="avgv-video-play-trigger" aria-label="<?php esc_attr_e( 'Play video', 'avgv' ); ?>">
+						<span class="avgv-play-icon" aria-hidden="true"></span>
+					</button>
+				</div>
+			</div>
+			<?php
+		endif;
+	}
+}

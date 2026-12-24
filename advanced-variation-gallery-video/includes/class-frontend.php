@@ -158,6 +158,13 @@ class Frontend {
 	}
 
 	/**
+	 * Whether frontend config has already been localized in this request.
+	 *
+	 * @var bool
+	 */
+	private $assets_enqueued = false;
+
+	/**
 	 * Conditionally enqueue frontend CSS and JS only on relevant variable product pages.
 	 *
 	 * @return void
@@ -177,9 +184,30 @@ class Frontend {
 		}
 
 		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
-		if ( ! $product || ! $this->product_has_custom_galleries( $product ) ) {
+		if ( ! $product ) {
 			return;
 		}
+
+		$this->enqueue_assets_for_product( $product, false );
+	}
+
+	/**
+	 * Enqueue frontend CSS, JS, and localized gallery payload for a specific product.
+	 *
+	 * @param \WC_Product $product Product object.
+	 * @param bool        $force   Force enqueue even if product has no custom galleries yet (e.g. Elementor widget).
+	 * @return void
+	 */
+	public function enqueue_assets_for_product( $product, $force = false ) {
+		if ( $this->assets_enqueued || ! $product ) {
+			return;
+		}
+
+		if ( ! $force && ! $this->product_has_custom_galleries( $product ) ) {
+			return;
+		}
+
+		$this->assets_enqueued = true;
 
 		wp_enqueue_style(
 			'avgv-frontend',

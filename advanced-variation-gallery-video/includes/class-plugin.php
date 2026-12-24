@@ -82,6 +82,13 @@ class Plugin {
 	public $frontend;
 
 	/**
+	 * Elementor integration module.
+	 *
+	 * @var Elementor_Integration|null
+	 */
+	public $elementor = null;
+
+	/**
 	 * Whether init() has already run.
 	 *
 	 * @var bool
@@ -154,6 +161,9 @@ class Plugin {
 			$this->frontend->init();
 		}
 
+		$this->elementor = new Elementor_Integration( $this->settings, $this->frontend );
+		$this->elementor->init();
+
 		/**
 		 * Fires after all Advanced Variation Gallery & Video modules are initialized.
 		 *
@@ -178,5 +188,6 @@ class Plugin {
 		require_once $dir . 'class-gallery-resolver.php';
 		require_once $dir . 'class-admin.php';
 		require_once $dir . 'class-frontend.php';
+		require_once $dir . 'class-elementor.php';
 	}
 }

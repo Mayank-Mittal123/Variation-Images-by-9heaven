@@ -438,3 +438,103 @@
 	color: #fff;
 	font-size: 13px;
 }
+
+/* =========================================================================
+ * Elementor Multi-Layout Modes (Grid, Stacked, Modern Hero) & Aspect Ratios
+ * ========================================================================= */
+.avgv-layout-grid-2 .avgv-main-stage,
+.avgv-layout-grid-3 .avgv-main-stage,
+.avgv-layout-stacked .avgv-main-stage,
+.avgv-layout-modern-hero .avgv-main-stage {
+	background: transparent;
+	overflow: visible;
+}
+
+.avgv-layout-grid-2 .avgv-slides-viewport {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--avgv-grid-gap, 12px);
+}
+
+.avgv-layout-grid-3 .avgv-slides-viewport {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--avgv-grid-gap, 12px);
+}
+
+.avgv-layout-stacked .avgv-slides-viewport {
+	display: flex;
+	flex-direction: column;
+	gap: var(--avgv-grid-gap, 12px);
+}
+
+.avgv-layout-modern-hero .avgv-slides-viewport {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--avgv-grid-gap, 12px);
+}
+
+.avgv-layout-modern-hero .avgv-slides-viewport > .avgv-grid-item:first-child {
+	grid-column: 1 / -1;
+}
+
+.avgv-grid-item {
+	position: relative;
+	overflow: hidden;
+	background: #f8f8f8;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+@media (max-width: 768px) {
+	.avgv-mobile-layout-stacked .avgv-slides-viewport {
+		display: flex;
+		flex-direction: column;
+		gap: var(--avgv-grid-gap, 10px);
+	}
+
+	.avgv-mobile-layout-grid-2 .avgv-slides-viewport {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--avgv-grid-gap, 10px);
+	}
+}
+
+/* Aspect Ratio & Image Fit Controls */
+.avgv-ratio-1-1 .avgv-slide[data-media-type="image"] {
+	aspect-ratio: 1 / 1;
+}
+
+.avgv-ratio-3-4 .avgv-slide[data-media-type="image"] {
+	aspect-ratio: 3 / 4;
+}
+
+.avgv-ratio-2-3 .avgv-slide[data-media-type="image"] {
+	aspect-ratio: 2 / 3;
+}
+
+.avgv-ratio-4-3 .avgv-slide[data-media-type="image"] {
+	aspect-ratio: 4 / 3;
+}
+
+.avgv-ratio-16-9 .avgv-slide[data-media-type="image"] {
+	aspect-ratio: 16 / 9;
+}
+
+.avgv-ratio-1-1 .avgv-main-image,
+.avgv-ratio-3-4 .avgv-main-image,
+.avgv-ratio-2-3 .avgv-main-image,
+.avgv-ratio-4-3 .avgv-main-image,
+.avgv-ratio-16-9 .avgv-main-image {
+	width: 100%;
+	height: 100%;
+}
+
+.avgv-fit-cover .avgv-main-image {
+	object-fit: cover;
+}
+
+.avgv-fit-contain .avgv-main-image {
+	object-fit: contain;
+}
+

@@ -268,10 +268,21 @@
 	 * ========================================================================= */
 	function AVGVGallery($root, config) {
 		this.$root = $root;
-		this.config = config;
-		this.settings = config.settings || {};
-		this.i18n = config.i18n || {};
-		this.items = (config.defaultGallery || []).slice();
+		var widgetOverrides = {};
+		var rawOverrides = $root.attr('data-widget-settings');
+		if (rawOverrides) {
+			try {
+				widgetOverrides = JSON.parse(rawOverrides) || {};
+			} catch (e) {
+				widgetOverrides = {};
+			}
+		}
+		this.config = $.extend(true, {}, config, {
+			settings: $.extend({}, config.settings || {}, widgetOverrides)
+		});
+		this.settings = this.config.settings || {};
+		this.i18n = this.config.i18n || {};
+		this.items = (this.config.defaultGallery || []).slice();
 		this.currentIndex = 0;
 		this.currentSignature = '';
 		this.ajaxSeq = 0;
@@ -292,6 +303,11 @@
 		this.init();
 	}
 
+	AVGVGallery.prototype.isMultiItemLayout = function () {
+		var layout = this.settings.layout || 'slider-bottom';
+		return layout === 'grid-2' || layout === 'grid-3' || layout === 'stacked' || layout === 'modern-hero';
+	};
+
 	AVGVGallery.prototype.init = function () {
 		this.currentSignature = Resolver.gallerySignature(this.items);
 		this.bindGalleryEvents();
@@ -304,6 +320,11 @@
 	};
 
 	AVGVGallery.prototype.updateMobileArrowVisibility = function () {
+		if (this.isMultiItemLayout()) {
+			this.$prevBtn.prop('hidden', true);
+			this.$nextBtn.prop('hidden', true);
+			return;
+		}
 		var multiple = this.items.length > 1;
 		var showArrows = this.isMobile()
 			? Boolean(this.settings.mobileEnableArrows) && multiple
@@ -347,9 +368,55 @@
 		this.currentSignature = sig;
 		this.currentIndex = 0;
 
-		this.renderThumbnails();
-		this.renderActiveSlide(0);
+		if (this.isMultiItemLayout()) {
+			this.renderGridItems();
+		} else {
+			this.renderThumbnails();
+			this.renderActiveSlide(0);
+		}
 		this.updateMobileArrowVisibility();
+	};
+
+	AVGVGallery.prototype.renderGridItems = function () {
+		var self = this;
+		this.$viewport.empty();
+		this.$thumbsWrap.prop('hidden', true);
+
+		this.items.forEach(function (item, idx) {
+			if (item.media_type === 'image') {
+				var $tile = $('<div>', {
+					class: 'avgv-slide avgv-grid-item is-active',
+					'data-index': idx,
+					'data-media-type': 'image'
+				});
+				var imgAttrs = {
+					class: 'avgv-main-image' + (idx === 0 ? ' wp-post-image' : ''),
+					src: item.src,
+					'data-full-src': item.full_src || item.src,
+					alt: item.alt || '',
+					decoding: 'async'
+				};
+				if (item.srcset) {
+					imgAttrs.srcset = item.srcset;
+				}
+				if (item.sizes) {
+					imgAttrs.sizes = item.sizes;
+				}
+				if (idx > 0 && self.settings.enableLazyLoading) {
+					imgAttrs.loading = 'lazy';
+				}
+				$tile.append($('<img>', imgAttrs));
+				self.$viewport.append($tile);
+			} else {
+				var $vTile = $('<div>', {
+					class: 'avgv-slide avgv-grid-item is-active avgv-slide-video',
+					'data-index': idx,
+					'data-media-type': item.media_type
+				});
+				self.$viewport.append($vTile);
+				self.renderVideoFacade($vTile, item);
+			}
+		});
 	};
 
 	AVGVGallery.prototype.renderThumbnails = function () {
@@ -635,11 +702,23 @@
 			self.renderActiveSlide(self.currentIndex + 1);
 		});
 
-		// Play video on facade click.
+		// Play video on facade click (supports both slider and multi-item grid layouts).
 		this.$viewport.on('click', '.avgv-video-facade', function () {
-			var item = self.items[self.currentIndex];
+			var $videoSlide = $(this).closest('.avgv-slide-video');
+			var clickedIdx = parseInt($videoSlide.attr('data-index'), 10);
+			var idx = !isNaN(clickedIdx) ? clickedIdx : self.currentIndex;
+			var item = self.items[idx];
 			if (item && item.media_type !== 'image') {
-				self.mountVideoPlayer($(this).closest('.avgv-slide-video'), item, true);
+				self.mountVideoPlayer($videoSlide, item, true);
+			}
+		});
+
+		// Click any image tile in grid/stacked/modern-hero layout to open lightbox at that image.
+		this.$viewport.on('click', '.avgv-grid-item[data-media-type="image"]', function () {
+			var clickedIdx = parseInt($(this).attr('data-index'), 10);
+			if (!isNaN(clickedIdx)) {
+				self.currentIndex = clickedIdx;
+				self.openLightbox();
 			}
 		});
 
@@ -1507,7 +1586,17 @@
 			return;
 		}
 
-		// 1. If Crocoblock JetProductGallery is present, update it IN-PLACE to preserve 100% of its layout.
+		// 1. Initialize any explicit server-rendered .avgv-gallery templates or Elementor widgets.
+		$('.avgv-gallery').each(function () {
+			var $gallery = $(this);
+			if ($gallery.data('avgv-initialized')) {
+				return;
+			}
+			$gallery.data('avgv-initialized', true);
+			new AVGVGallery($gallery, window.avgvFrontendConfig);
+		});
+
+		// 2. If Crocoblock JetProductGallery is present, update it IN-PLACE to preserve 100% of its layout.
 		var $jetGalleries = $('.jet-woo-product-gallery');
 		if ($jetGalleries.length) {
 			$jetGalleries.each(function () {
@@ -1520,16 +1609,6 @@
 			});
 			return;
 		}
-
-		// 2. Initialize any server-rendered .avgv-gallery templates.
-		$('.avgv-gallery').each(function () {
-			var $gallery = $(this);
-			if ($gallery.data('avgv-initialized')) {
-				return;
-			}
-			$gallery.data('avgv-initialized', true);
-			new AVGVGallery($gallery, window.avgvFrontendConfig);
-		});
 
 		// 3. Fallback auto-mount for standard WooCommerce / Elementor / Block galleries.
 		if (!$('.avgv-gallery').length) {
