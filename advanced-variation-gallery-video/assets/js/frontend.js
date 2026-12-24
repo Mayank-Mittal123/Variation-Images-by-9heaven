@@ -284,6 +284,7 @@
 		this.i18n = this.config.i18n || {};
 		this.items = (this.config.defaultGallery || []).slice();
 		this.currentIndex = 0;
+		this.thumbOffset = 0;
 		this.currentSignature = '';
 		this.ajaxSeq = 0;
 		this.ajaxCache = {};
@@ -293,7 +294,10 @@
 
 		this.$viewport = $root.find('.avgv-slides-viewport');
 		this.$thumbsWrap = $root.find('.avgv-thumbnails-wrap');
+		this.$thumbViewport = $root.find('.avgv-thumbnails-viewport');
 		this.$thumbsList = $root.find('.avgv-thumbnails-list');
+		this.$thumbPrevBtn = $root.find('.avgv-thumb-prev');
+		this.$thumbNextBtn = $root.find('.avgv-thumb-next');
 		this.$prevBtn = $root.find('.avgv-nav-prev');
 		this.$nextBtn = $root.find('.avgv-nav-next');
 		this.$lightbox = $root.find('.avgv-lightbox');
@@ -308,11 +312,25 @@
 		return layout === 'grid-2' || layout === 'grid-3' || layout === 'stacked' || layout === 'modern-hero';
 	};
 
+	AVGVGallery.prototype.getVisibleThumbCount = function () {
+		var raw = this.isMobile() ? this.settings.mobileVisibleThumbs : this.settings.desktopVisibleThumbs;
+		var n = parseInt(raw, 10);
+		return !isNaN(n) && n >= 1 ? n : 3;
+	};
+
+	AVGVGallery.prototype.isVerticalThumbStrip = function () {
+		var pos = this.isMobile()
+			? this.settings.mobileThumbPosition || 'bottom'
+			: this.settings.desktopThumbPosition || 'bottom';
+		return pos === 'left' || pos === 'right';
+	};
+
 	AVGVGallery.prototype.init = function () {
 		this.currentSignature = Resolver.gallerySignature(this.items);
 		this.bindGalleryEvents();
 		this.bindVariationEvents();
 		this.updateMobileArrowVisibility();
+		this.updateThumbnailSlider();
 	};
 
 	AVGVGallery.prototype.isMobile = function () {
@@ -331,6 +349,60 @@
 			: Boolean(this.settings.enableArrows) && multiple;
 		this.$prevBtn.prop('hidden', !showArrows);
 		this.$nextBtn.prop('hidden', !showArrows);
+	};
+
+	AVGVGallery.prototype.updateThumbnailSlider = function () {
+		if (!this.$thumbsList.length || this.isMultiItemLayout()) {
+			return;
+		}
+
+		var total = this.items.length;
+		var visible = this.getVisibleThumbCount();
+		var maxOffset = Math.max(0, total - visible);
+		this.thumbOffset = Math.max(0, Math.min(this.thumbOffset, maxOffset));
+
+		var showThumbNav = this.settings.enableThumbArrows !== false && total > visible;
+		this.$thumbPrevBtn.prop('hidden', !showThumbNav).prop('disabled', this.thumbOffset <= 0);
+		this.$thumbNextBtn.prop('hidden', !showThumbNav).prop('disabled', this.thumbOffset >= maxOffset);
+
+		var listEl = this.$thumbsList.get(0);
+		var $firstThumb = this.$thumbsList.find('.avgv-thumb-item').first();
+		if (!listEl || !$firstThumb.length) {
+			return;
+		}
+
+		var computedGap = 10;
+		if (window.getComputedStyle) {
+			var cs = window.getComputedStyle(listEl);
+			var parsedGap = parseFloat(cs.rowGap || cs.gap || cs.columnGap);
+			if (!isNaN(parsedGap)) {
+				computedGap = parsedGap;
+			}
+		}
+
+		if (this.isVerticalThumbStrip()) {
+			var itemH = $firstThumb.outerHeight() || 0;
+			if (itemH > 0) {
+				var maxViewportH = visible * itemH + Math.max(0, visible - 1) * computedGap;
+				this.$thumbViewport.css('max-height', Math.ceil(maxViewportH) + 'px');
+				var shiftY = this.thumbOffset * (itemH + computedGap);
+				this.$thumbsList.css('transform', 'translate3d(0, -' + shiftY + 'px, 0)');
+			}
+		} else {
+			this.$thumbViewport.css('max-height', '');
+			var itemW = $firstThumb.outerWidth() || 0;
+			if (itemW > 0) {
+				var shiftX = this.thumbOffset * (itemW + computedGap);
+				this.$thumbsList.css('transform', 'translate3d(-' + shiftX + 'px, 0, 0)');
+			}
+		}
+	};
+
+	AVGVGallery.prototype.scrollThumbnails = function (delta) {
+		var visible = this.getVisibleThumbCount();
+		var maxOffset = Math.max(0, this.items.length - visible);
+		this.thumbOffset = Math.max(0, Math.min(this.thumbOffset + delta, maxOffset));
+		this.updateThumbnailSlider();
 	};
 
 	/**
@@ -367,6 +439,7 @@
 		this.items = newItems.slice();
 		this.currentSignature = sig;
 		this.currentIndex = 0;
+		this.thumbOffset = 0;
 
 		if (this.isMultiItemLayout()) {
 			this.renderGridItems();
@@ -375,6 +448,7 @@
 			this.renderActiveSlide(0);
 		}
 		this.updateMobileArrowVisibility();
+		this.updateThumbnailSlider();
 	};
 
 	AVGVGallery.prototype.renderGridItems = function () {
@@ -448,10 +522,11 @@
 				'aria-label': item.alt || 'Media ' + (idx + 1)
 			});
 
-			if (item.thumb_src) {
+			var thumbSrc = item.src || item.thumb_src || item.poster_url || '';
+			if (thumbSrc) {
 				$btn.append(
 					$('<img>', {
-						src: item.thumb_src,
+						src: thumbSrc,
 						alt: item.alt || '',
 						loading: self.settings.enableLazyLoading ? 'lazy' : 'eager',
 						decoding: 'async'
@@ -466,6 +541,8 @@
 			$li.append($btn);
 			self.$thumbsList.append($li);
 		});
+
+		this.updateThumbnailSlider();
 	};
 
 	AVGVGallery.prototype.renderActiveSlide = function (index) {
@@ -521,19 +598,20 @@
 			}
 		}
 
-		// Sync active thumbnail indicator & scroll active thumbnail into view.
+		// Sync active thumbnail indicator and ensure it stays inside the visible thumbnail window.
 		this.$thumbsList.find('.avgv-thumb-item').each(function (i) {
 			var active = i === safeIdx;
 			$(this).toggleClass('is-active', active);
 			$(this).find('.avgv-thumb-btn').attr('aria-selected', active ? 'true' : 'false');
-			if (active && this.scrollIntoView) {
-				try {
-					this.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-				} catch (e) {
-					// Fallback for older browsers.
-				}
-			}
 		});
+
+		var visible = this.getVisibleThumbCount();
+		if (safeIdx < this.thumbOffset) {
+			this.thumbOffset = safeIdx;
+		} else if (safeIdx >= this.thumbOffset + visible) {
+			this.thumbOffset = safeIdx - visible + 1;
+		}
+		this.updateThumbnailSlider();
 	};
 
 	AVGVGallery.prototype.renderVideoFacade = function ($container, item) {
@@ -694,6 +772,14 @@
 			}
 		});
 
+		this.$thumbPrevBtn.on('click', function () {
+			self.scrollThumbnails(-1);
+		});
+
+		this.$thumbNextBtn.on('click', function () {
+			self.scrollThumbnails(1);
+		});
+
 		this.$prevBtn.on('click', function () {
 			self.renderActiveSlide(self.currentIndex - 1);
 		});
@@ -809,6 +895,7 @@
 
 		$(window).on('resize.avgv', function () {
 			self.updateMobileArrowVisibility();
+			self.updateThumbnailSlider();
 		});
 	};
 
@@ -1507,7 +1594,11 @@
 			: '';
 
 		var thumbsHtml = s.enableThumbnails
-			? '<div class="avgv-thumbnails-wrap"><ul class="avgv-thumbnails-list" role="tablist"></ul></div>'
+			? '<div class="avgv-thumbnails-wrap avgv-thumb-arrows-sides">' +
+			  '<button type="button" class="avgv-thumb-nav avgv-thumb-prev" aria-label="Previous thumbnails" hidden disabled><span aria-hidden="true">&#8592;</span></button>' +
+			  '<div class="avgv-thumbnails-viewport"><ul class="avgv-thumbnails-list" role="tablist"></ul></div>' +
+			  '<button type="button" class="avgv-thumb-nav avgv-thumb-next" aria-label="Next thumbnails" hidden><span aria-hidden="true">&#8594;</span></button>' +
+			  '</div>'
 			: '';
 
 		var lightboxHtml = s.enableLightbox

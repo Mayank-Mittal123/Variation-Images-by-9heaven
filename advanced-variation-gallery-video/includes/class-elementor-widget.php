@@ -273,12 +273,13 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		$this->add_control(
 			'visible_thumbs_desktop',
 			array(
-				'label'     => __( 'Visible Thumbnails (Desktop)', 'avgv' ),
-				'type'      => $controls_manager::NUMBER,
-				'min'       => 2,
-				'max'       => 10,
-				'default'   => 4,
-				'condition' => array(
+				'label'       => __( 'Visible Thumbnails (Desktop)', 'avgv' ),
+				'description' => __( 'Minimum number of thumbnails shown on desktop. Navigation arrows appear automatically when there are more images.', 'avgv' ),
+				'type'        => $controls_manager::NUMBER,
+				'min'         => 1,
+				'max'         => 10,
+				'default'     => 3,
+				'condition'   => array(
 					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
 					'enable_thumbnails' => 'yes',
 				),
@@ -288,11 +289,66 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		$this->add_control(
 			'visible_thumbs_mobile',
 			array(
-				'label'     => __( 'Visible Thumbnails (Mobile)', 'avgv' ),
-				'type'      => $controls_manager::NUMBER,
-				'min'       => 2,
-				'max'       => 8,
-				'default'   => 4,
+				'label'       => __( 'Visible Thumbnails (Mobile)', 'avgv' ),
+				'description' => __( 'Number of thumbnails shown at once on mobile. Navigation arrows appear automatically when there are more images.', 'avgv' ),
+				'type'        => $controls_manager::NUMBER,
+				'min'         => 1,
+				'max'         => 8,
+				'default'     => 3,
+				'condition'   => array(
+					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'enable_thumb_arrows',
+			array(
+				'label'        => __( 'Thumbnail Navigation Arrows', 'avgv' ),
+				'description'  => __( 'Show previous/next arrows on the thumbnail strip when total images exceed the visible thumbnail count.', 'avgv' ),
+				'type'         => $controls_manager::SWITCHER,
+				'label_on'     => __( 'Show', 'avgv' ),
+				'label_off'    => __( 'Hide', 'avgv' ),
+				'return_value' => 'yes',
+				'default'      => 'yes',
+				'condition'    => array(
+					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_position',
+			array(
+				'label'     => __( 'Thumbnail Arrows Position', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => 'sides',
+				'options'   => array(
+					'sides' => __( 'Left & Right Sides (← →)', 'avgv' ),
+					'ends'  => __( 'Strip Ends (Top/Bottom or Left/Right)', 'avgv' ),
+				),
+				'condition' => array(
+					'gallery_layout'      => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails'   => 'yes',
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_aspect_ratio',
+			array(
+				'label'     => __( 'Thumbnail Aspect Ratio', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => '3-4',
+				'options'   => array(
+					'3-4'  => __( 'Portrait (3:4)', 'avgv' ),
+					'2-3'  => __( 'Tall Portrait (2:3)', 'avgv' ),
+					'1-1'  => __( 'Square (1:1)', 'avgv' ),
+					'auto' => __( 'Natural (Auto)', 'avgv' ),
+				),
 				'condition' => array(
 					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
 					'enable_thumbnails' => 'yes',
@@ -444,6 +500,46 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			)
 		);
 
+		$this->add_control(
+			'thumb_arrow_color',
+			array(
+				'label'     => __( 'Thumbnail Arrow Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#1d2340',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-nav' => 'color: {{VALUE}};',
+				),
+				'condition' => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_size',
+			array(
+				'label'      => __( 'Thumbnail Arrow Size', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 14,
+						'max' => 36,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 20,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-thumb-nav' => 'font-size: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
 		$this->end_controls_section();
 
 		// =====================================================================
@@ -576,19 +672,22 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			$plugin->frontend->enqueue_assets_for_product( $product, true );
 		}
 
-		$w                 = $this->get_settings_for_display();
-		$desktop_layout    = sanitize_key( $w['gallery_layout'] ?? 'slider-bottom' );
-		$mobile_layout     = sanitize_key( $w['mobile_layout'] ?? 'slider-bottom' );
-		$transition        = sanitize_key( $w['transition_effect'] ?? 'fade' );
-		$aspect_ratio      = sanitize_key( $w['image_aspect_ratio'] ?? 'auto' );
-		$image_fit         = sanitize_key( $w['image_fit'] ?? 'cover' );
-		$display_mode      = sanitize_key( $w['display_mode'] ?? 'inherit' );
-		$enable_zoom       = 'yes' === ( $w['enable_zoom'] ?? 'yes' );
-		$enable_lightbox   = 'yes' === ( $w['enable_lightbox'] ?? 'yes' );
-		$enable_arrows     = 'yes' === ( $w['enable_arrows'] ?? 'yes' );
-		$enable_thumbnails = 'yes' === ( $w['enable_thumbnails'] ?? 'yes' );
-		$visible_desktop   = max( 2, min( 10, absint( $w['visible_thumbs_desktop'] ?? 4 ) ) );
-		$visible_mobile    = max( 2, min( 8, absint( $w['visible_thumbs_mobile'] ?? 4 ) ) );
+		$w                    = $this->get_settings_for_display();
+		$desktop_layout       = sanitize_key( $w['gallery_layout'] ?? 'slider-bottom' );
+		$mobile_layout        = sanitize_key( $w['mobile_layout'] ?? 'slider-bottom' );
+		$transition           = sanitize_key( $w['transition_effect'] ?? 'fade' );
+		$aspect_ratio         = sanitize_key( $w['image_aspect_ratio'] ?? 'auto' );
+		$thumb_aspect_ratio   = sanitize_key( $w['thumb_aspect_ratio'] ?? '3-4' );
+		$image_fit            = sanitize_key( $w['image_fit'] ?? 'cover' );
+		$display_mode         = sanitize_key( $w['display_mode'] ?? 'inherit' );
+		$enable_zoom          = 'yes' === ( $w['enable_zoom'] ?? 'yes' );
+		$enable_lightbox      = 'yes' === ( $w['enable_lightbox'] ?? 'yes' );
+		$enable_arrows        = 'yes' === ( $w['enable_arrows'] ?? 'yes' );
+		$enable_thumbnails    = 'yes' === ( $w['enable_thumbnails'] ?? 'yes' );
+		$enable_thumb_arrows  = 'yes' === ( $w['enable_thumb_arrows'] ?? 'yes' );
+		$thumb_arrow_position = sanitize_key( $w['thumb_arrow_position'] ?? 'sides' );
+		$visible_desktop      = max( 1, min( 10, absint( $w['visible_thumbs_desktop'] ?? 3 ) ) );
+		$visible_mobile       = max( 1, min( 8, absint( $w['visible_thumbs_mobile'] ?? 3 ) ) );
 
 		$is_slider_desktop = in_array( $desktop_layout, array( 'slider-bottom', 'slider-left', 'slider-right' ), true );
 		$thumb_pos_desktop = $is_slider_desktop ? str_replace( 'slider-', '', $desktop_layout ) : 'bottom';
@@ -609,6 +708,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			'avgv-thumb-pos-mobile-' . $thumb_pos_mobile,
 			'avgv-transition-' . $transition,
 			'avgv-ratio-' . $aspect_ratio,
+			'avgv-thumb-ratio-' . $thumb_aspect_ratio,
 			'avgv-fit-' . $image_fit,
 			$enable_zoom ? 'avgv-zoom-enabled' : 'avgv-zoom-disabled',
 		);
@@ -620,6 +720,10 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			'enableLightbox'       => $enable_lightbox,
 			'enableArrows'         => $enable_arrows && $is_slider_desktop,
 			'enableThumbnails'     => $enable_thumbnails && $is_slider_desktop,
+			'enableThumbArrows'    => $enable_thumb_arrows && $is_slider_desktop,
+			'thumbArrowPosition'   => $thumb_arrow_position,
+			'desktopThumbPosition' => $thumb_pos_desktop,
+			'mobileThumbPosition'  => $thumb_pos_mobile,
 			'desktopVisibleThumbs' => $visible_desktop,
 			'mobileVisibleThumbs'  => $visible_mobile,
 		);
