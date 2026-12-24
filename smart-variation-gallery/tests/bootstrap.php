@@ -25,13 +25,13 @@ $GLOBALS['avgv_test_state'] = array(
 );
 
 function plugin_basename( $file ) {
-	return 'advanced-variation-gallery-video/' . basename( $file );
+	return 'smart-variation-gallery/' . basename( $file );
 }
 function plugin_dir_path( $file ) {
 	return rtrim( dirname( $file ), '/' ) . '/';
 }
 function plugin_dir_url( $file ) {
-	return 'https://example.test/wp-content/plugins/advanced-variation-gallery-video/';
+	return 'https://example.test/wp-content/plugins/smart-variation-gallery/';
 }
 function add_action( $tag, $cb, $prio = 10, $args = 1 ) {
 	$GLOBALS['avgv_test_state']['actions'][ $tag ][] = $cb;
@@ -226,7 +226,7 @@ function avgv_test_delete_attachment( $id ) {
 	unset( $GLOBALS['avgv_test_state']['posts'][ $id ] );
 }
 
-require_once dirname( __DIR__ ) . '/advanced-variation-gallery-video.php';
+require_once dirname( __DIR__ ) . '/smart-variation-gallery.php';
 require_once dirname( __DIR__ ) . '/includes/class-settings.php';
 require_once dirname( __DIR__ ) . '/includes/class-video-handler.php';
 require_once dirname( __DIR__ ) . '/includes/class-media-manager.php';

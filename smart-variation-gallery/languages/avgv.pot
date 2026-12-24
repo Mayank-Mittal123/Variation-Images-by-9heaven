@@ -11,11 +11,11 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "X-Domain: avgv\n"
 
-#: advanced-variation-gallery-video.php
+#: smart-variation-gallery.php
 msgid "Advanced Variation Gallery & Video requires PHP %s or higher."
 msgstr ""
 
-#: advanced-variation-gallery-video.php
+#: smart-variation-gallery.php
 msgid "Advanced Variation Gallery & Video requires WooCommerce %s or higher to be installed and active."
 msgstr ""
 

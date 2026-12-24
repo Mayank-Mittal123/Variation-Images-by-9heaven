@@ -12,10 +12,10 @@ A lightweight, secure, performance-optimized WooCommerce plugin for managing var
 
 ## 1. Installation Instructions
 
-1. Download `advanced-variation-gallery-video.zip`.
+1. Download `smart-variation-gallery.zip`.
 2. Navigate to **WordPress → Plugins → Add New Plugin**.
 3. Click **Upload Plugin**.
-4. Upload `advanced-variation-gallery-video.zip`.
+4. Upload `smart-variation-gallery.zip`.
 5. Activate the plugin.
 6. Navigate to **WooCommerce → Variation Gallery**.
 7. Configure global settings (General, Gallery, Desktop, Mobile, Video, Advanced) and click **Save Settings**.
@@ -79,8 +79,8 @@ When set to `attribute_first`, tiers 2–4 are evaluated before tier 1. Empty ga
 ## 4. Plugin Folder Structure
 
 ```text
-advanced-variation-gallery-video/
-├── advanced-variation-gallery-video.php
+smart-variation-gallery/
+├── smart-variation-gallery.php
 ├── uninstall.php
 ├── readme.txt
 ├── README.md

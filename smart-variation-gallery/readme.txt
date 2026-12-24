@@ -29,10 +29,10 @@ Lightweight, secure WooCommerce plugin for managing variation images, videos, an
 
 == Installation ==
 
-1. Download `advanced-variation-gallery-video.zip`.
+1. Download `smart-variation-gallery.zip`.
 2. Navigate to **WordPress -> Plugins -> Add New Plugin**.
 3. Click **Upload Plugin**.
-4. Upload `advanced-variation-gallery-video.zip`.
+4. Upload `smart-variation-gallery.zip`.
 5. Activate the plugin.
 6. Navigate to **WooCommerce -> Variation Gallery**.
 7. Configure global settings and click **Save Settings**.
