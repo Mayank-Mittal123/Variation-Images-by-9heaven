@@ -85,7 +85,8 @@ class Frontend {
 			return;
 		}
 
-		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 99 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ), 5 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 10 );
 		add_filter( 'wc_get_template', array( $this, 'override_gallery_template' ), 999, 5 );
 		add_filter( 'woocommerce_locate_template', array( $this, 'locate_gallery_template' ), 999, 3 );
 		add_filter( 'woocommerce_available_variation', array( $this, 'attach_variation_gallery_data' ), 99, 3 );
@@ -93,6 +94,33 @@ class Frontend {
 		// AJAX endpoint for products exceeding WooCommerce's AJAX variation threshold.
 		add_action( 'wp_ajax_avgv_get_variation_gallery', array( $this, 'ajax_get_variation_gallery' ) );
 		add_action( 'wp_ajax_nopriv_avgv_get_variation_gallery', array( $this, 'ajax_get_variation_gallery' ) );
+	}
+
+	/**
+	 * Register frontend CSS and JS handles early so Elementor widget dependencies and
+	 * head enqueues load in the correct order before Elementor per-post CSS.
+	 *
+	 * @return void
+	 */
+	public function register_assets() {
+		if ( ! wp_style_is( 'avgv-frontend', 'registered' ) ) {
+			wp_register_style(
+				'avgv-frontend',
+				AVGV_PLUGIN_URL . 'assets/css/frontend.css',
+				array(),
+				AVGV_VERSION
+			);
+		}
+
+		if ( ! wp_script_is( 'avgv-frontend', 'registered' ) ) {
+			wp_register_script(
+				'avgv-frontend',
+				AVGV_PLUGIN_URL . 'assets/js/frontend.js',
+				array( 'jquery' ),
+				AVGV_VERSION,
+				true
+			);
+		}
 	}
 
 	/**
@@ -169,11 +197,20 @@ class Frontend {
 	private $assets_enqueued = false;
 
 	/**
-	 * Conditionally enqueue frontend CSS and JS only on relevant variable product pages.
+	 * Conditionally enqueue frontend CSS and JS in <head> on product and builder template pages.
 	 *
 	 * @return void
 	 */
 	public function enqueue_assets() {
+		$this->register_assets();
+
+		// Always enqueue CSS in <head> on Elementor / JetWooBuilder product templates or preview.
+		$is_builder_template = ( function_exists( 'is_singular' ) && is_singular( array( 'elementor_library', 'jet-woo-builder' ) ) )
+			|| isset( $_GET['elementor-preview'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $is_builder_template ) {
+			wp_enqueue_style( 'avgv-frontend' );
+		}
+
 		if ( ! function_exists( 'is_product' ) || ! is_product() ) {
 			return;
 		}
@@ -186,6 +223,10 @@ class Frontend {
 		if ( ! $product_id ) {
 			return;
 		}
+
+		// Always load gallery stylesheet in <head> on single product pages so Elementor/custom widgets
+		// never fall back to late footer CSS that overrides Elementor per-post styles.
+		wp_enqueue_style( 'avgv-frontend' );
 
 		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
 		if ( ! $product ) {
@@ -216,21 +257,10 @@ class Frontend {
 		}
 
 		$this->assets_enqueued = true;
+		$this->register_assets();
 
-		wp_enqueue_style(
-			'avgv-frontend',
-			AVGV_PLUGIN_URL . 'assets/css/frontend.css',
-			array(),
-			AVGV_VERSION
-		);
-
-		wp_enqueue_script(
-			'avgv-frontend',
-			AVGV_PLUGIN_URL . 'assets/js/frontend.js',
-			array( 'jquery' ),
-			AVGV_VERSION,
-			true
-		);
+		wp_enqueue_style( 'avgv-frontend' );
+		wp_enqueue_script( 'avgv-frontend' );
 
 		wp_localize_script(
 			'avgv-frontend',

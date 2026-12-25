@@ -65,8 +65,19 @@ class Elementor_Integration {
 		if ( defined( 'ELEMENTOR_VERSION' ) && version_compare( ELEMENTOR_VERSION, '3.5.0', '<' ) ) {
 			add_action( 'elementor/widgets/widgets_registered', array( $this, 'register_widgets_legacy' ) );
 		}
-		add_action( 'elementor/frontend/after_register_styles', array( $this, 'register_assets' ) );
-		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_assets' ) );
+		add_action( 'elementor/frontend/after_register_styles', array( $this, 'register_assets' ), 5 );
+		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_assets' ), 5 );
+		add_action( 'elementor/preview/enqueue_styles', array( $this, 'enqueue_preview_styles' ) );
+	}
+
+	/**
+	 * Ensure gallery stylesheet is loaded inside Elementor editor preview iframe.
+	 *
+	 * @return void
+	 */
+	public function enqueue_preview_styles() {
+		$this->register_assets();
+		wp_enqueue_style( 'avgv-frontend' );
 	}
 
 	/**

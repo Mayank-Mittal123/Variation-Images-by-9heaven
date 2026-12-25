@@ -13,6 +13,17 @@
 	box-sizing: border-box;
 }
 
+/* Override WooCommerce core .images img { height: auto } so thumbnails and fixed-ratio slides keep exact heights */
+.woocommerce div.product div.images.avgv-gallery .avgv-thumb-btn img,
+.woocommerce div.product div.images.avgv-gallery .avgv-video-poster,
+.woocommerce div.product div.images.avgv-gallery.avgv-ratio-1-1 .avgv-main-image,
+.woocommerce div.product div.images.avgv-gallery.avgv-ratio-3-4 .avgv-main-image,
+.woocommerce div.product div.images.avgv-gallery.avgv-ratio-2-3 .avgv-main-image,
+.woocommerce div.product div.images.avgv-gallery.avgv-ratio-4-3 .avgv-main-image,
+.woocommerce div.product div.images.avgv-gallery.avgv-ratio-16-9 .avgv-main-image {
+	height: 100%;
+}
+
 .avgv-gallery-layout {
 	display: flex;
 	flex-direction: column;
