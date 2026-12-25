@@ -124,6 +124,25 @@ class Frontend {
 	}
 
 	/**
+	 * Check whether a product is a variable product or variable subtype (e.g. variable-subscription).
+	 *
+	 * @param \WC_Product $product Product object.
+	 * @return bool
+	 */
+	private function is_variable_product( $product ) {
+		if ( ! $product || ! is_object( $product ) ) {
+			return false;
+		}
+		if ( is_a( $product, 'WC_Product_Variable' ) ) {
+			return true;
+		}
+		if ( method_exists( $product, 'is_type' ) ) {
+			return $product->is_type( 'variable' ) || $product->is_type( 'variable-subscription' );
+		}
+		return false;
+	}
+
+	/**
 	 * Determine whether a product has any configured variation or attribute galleries.
 	 *
 	 * If a product has no custom galleries configured, the plugin fails gracefully
@@ -137,7 +156,7 @@ class Frontend {
 			return false;
 		}
 
-		if ( ! method_exists( $product, 'is_type' ) || ! $product->is_type( 'variable' ) ) {
+		if ( ! $this->is_variable_product( $product ) ) {
 			return false;
 		}
 
@@ -190,6 +209,13 @@ class Frontend {
 	}
 
 	/**
+	 * Product IDs whose frontend config has already been localized in this request.
+	 *
+	 * @var array
+	 */
+	private $localized_product_ids = array();
+
+	/**
 	 * Whether frontend config has already been localized in this request.
 	 *
 	 * @var bool
@@ -238,17 +264,23 @@ class Frontend {
 
 	/**
 	 * Enqueue frontend CSS, JS, and localized gallery payload for a specific product.
+	 * Supports multiple product galleries on the same page via window.avgvFrontendConfigs[productId].
 	 *
 	 * @param \WC_Product $product Product object.
 	 * @param bool        $force   Force enqueue even if product has no custom galleries yet (e.g. Elementor widget).
 	 * @return void
 	 */
 	public function enqueue_assets_for_product( $product, $force = false ) {
-		if ( $this->assets_enqueued || ! $product ) {
+		if ( ! $product || ! method_exists( $product, 'get_id' ) ) {
 			return;
 		}
 
-		if ( function_exists( 'post_password_required' ) && post_password_required( $product->get_id() ) ) {
+		$product_id = absint( $product->get_id() );
+		if ( ! $product_id || isset( $this->localized_product_ids[ $product_id ] ) ) {
+			return;
+		}
+
+		if ( function_exists( 'post_password_required' ) && post_password_required( $product_id ) ) {
 			return;
 		}
 
@@ -256,17 +288,27 @@ class Frontend {
 			return;
 		}
 
-		$this->assets_enqueued = true;
 		$this->register_assets();
-
-		wp_enqueue_style( 'avgv-frontend' );
+		if ( ! wp_style_is( 'avgv-frontend', 'enqueued' ) && ! wp_style_is( 'avgv-frontend', 'done' ) ) {
+			wp_enqueue_style( 'avgv-frontend' );
+		}
 		wp_enqueue_script( 'avgv-frontend' );
 
-		wp_localize_script(
-			'avgv-frontend',
-			'avgvFrontendConfig',
-			$this->build_frontend_payload( $product )
-		);
+		$payload = $this->build_frontend_payload( $product );
+		$this->localized_product_ids[ $product_id ] = true;
+
+		if ( ! $this->assets_enqueued ) {
+			$this->assets_enqueued = true;
+			wp_localize_script( 'avgv-frontend', 'avgvFrontendConfig', $payload );
+		}
+
+		if ( function_exists( 'wp_add_inline_script' ) ) {
+			wp_add_inline_script(
+				'avgv-frontend',
+				'window.avgvFrontendConfigs = window.avgvFrontendConfigs || {}; window.avgvFrontendConfigs[' . $product_id . '] = ' . wp_json_encode( $payload ) . ';',
+				'before'
+			);
+		}
 	}
 
 	/**
@@ -440,7 +482,6 @@ class Frontend {
 		return array(
 			'productId'          => $product_id,
 			'ajaxUrl'            => admin_url( 'admin-ajax.php' ),
-			'nonce'              => wp_create_nonce( 'avgv_frontend_nonce' ),
 			'usesAjaxVariations' => $children_count > $ajax_threshold,
 			'wildcardValue'      => Attribute_Gallery::WILDCARD_VALUE,
 			'anyAttributeKey'    => Attribute_Gallery::ANY_ATTRIBUTE_KEY,
@@ -480,12 +521,16 @@ class Frontend {
 				'compatibilityMode'        => 'yes' === ( $settings['compatibility_mode'] ?? 'no' ),
 			),
 			'i18n'               => array(
-				'prevSlide'    => __( 'Previous media', 'avgv' ),
-				'nextSlide'    => __( 'Next media', 'avgv' ),
-				'openLightbox' => __( 'Open fullscreen view', 'avgv' ),
-				'closeLightbox'=> __( 'Close fullscreen view', 'avgv' ),
-				'playVideo'    => __( 'Play video', 'avgv' ),
-				'videoError'   => __( 'This video could not be played. Please select another media item.', 'avgv' ),
+				'productGallery' => __( 'Product gallery', 'avgv' ),
+				'prevSlide'      => __( 'Previous media', 'avgv' ),
+				'nextSlide'      => __( 'Next media', 'avgv' ),
+				'prevThumbs'     => __( 'Previous thumbnails', 'avgv' ),
+				'nextThumbs'     => __( 'Next thumbnails', 'avgv' ),
+				'mediaLabel'     => __( 'Media', 'avgv' ),
+				'openLightbox'   => __( 'Open fullscreen view', 'avgv' ),
+				'closeLightbox'  => __( 'Close fullscreen view', 'avgv' ),
+				'playVideo'      => __( 'Play video', 'avgv' ),
+				'videoError'     => __( 'This video could not be played. Please select another media item.', 'avgv' ),
 			),
 		);
 	}
@@ -560,8 +605,7 @@ class Frontend {
 		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
 		if (
 			! $product ||
-			! method_exists( $product, 'is_type' ) ||
-			! $product->is_type( 'variable' ) ||
+			! $this->is_variable_product( $product ) ||
 			'publish' !== get_post_status( $product_id )
 		) {
 			wp_send_json_error( array( 'message' => __( 'Product not found.', 'avgv' ) ), 404 );

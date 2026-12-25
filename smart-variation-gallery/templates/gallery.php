@@ -107,12 +107,6 @@ $first_item = $items[0];
 					<span aria-hidden="true">&#10095;</span>
 				</button>
 			<?php endif; ?>
-
-			<?php if ( $enable_lightbox ) : ?>
-				<button type="button" class="avgv-lightbox-trigger" aria-label="<?php esc_attr_e( 'Open fullscreen view', 'avgv' ); ?>">
-					<span aria-hidden="true">&#x26F6;</span>
-				</button>
-			<?php endif; ?>
 		</div>
 
 		<?php

@@ -336,7 +336,9 @@
 	}
 
 	AVGVGallery.prototype.isMultiItemLayout = function () {
-		var layout = this.settings.layout || 'slider-bottom';
+		var layout = this.isMobile()
+			? this.settings.mobileLayout || this.settings.layout || 'slider-bottom'
+			: this.settings.layout || 'slider-bottom';
 		return layout === 'grid-2' || layout === 'grid-3' || layout === 'stacked' || layout === 'modern-hero';
 	};
 
@@ -356,8 +358,21 @@
 	AVGVGallery.prototype.init = function () {
 		var self = this;
 		this.currentSignature = Resolver.gallerySignature(this.items);
+		this.lastMultiItemMode = this.isMultiItemLayout();
 		this.bindGalleryEvents();
 		this.bindVariationEvents();
+
+		// If mobile layout is slider while server rendered desktop grid (or vice versa), render the active mode.
+		if (this.items.length) {
+			var hasGridItems = this.$viewport.find('.avgv-grid-item').length > 0;
+			if (!this.lastMultiItemMode && hasGridItems) {
+				this.renderThumbnails();
+				this.renderActiveSlide(0);
+			} else if (this.lastMultiItemMode && !hasGridItems && this.items.length > 1) {
+				this.renderGridItems();
+			}
+		}
+
 		this.updateMobileArrowVisibility();
 		this.updateThumbnailSlider();
 
@@ -671,19 +686,22 @@
 				role: 'tab',
 				'data-index': idx,
 				'aria-selected': idx === self.currentIndex ? 'true' : 'false',
-				'aria-label': item.alt || 'Media ' + (idx + 1)
+				'aria-label': item.alt || (self.i18n.mediaLabel || 'Media') + ' ' + (idx + 1)
 			});
 
 			var thumbSrc = item.src || item.thumb_src || item.poster_url || '';
 			if (thumbSrc) {
-				$btn.append(
-					$('<img>', {
-						src: thumbSrc,
-						alt: item.alt || '',
-						loading: self.settings.enableLazyLoading ? 'lazy' : 'eager',
-						decoding: 'async'
-					})
-				);
+				var thumbImgAttrs = {
+					src: thumbSrc,
+					alt: item.alt || '',
+					loading: self.settings.enableLazyLoading ? 'lazy' : 'eager',
+					decoding: 'async'
+				};
+				if (item.srcset) {
+					thumbImgAttrs.srcset = item.srcset;
+					thumbImgAttrs.sizes = '(max-width: 768px) 80px, 180px';
+				}
+				$btn.append($('<img>', thumbImgAttrs));
 			}
 
 			if (isVideo) {
@@ -1285,7 +1303,6 @@
 
 		$.post(this.config.ajaxUrl, {
 			action: 'avgv_get_variation_gallery',
-			nonce: this.config.nonce,
 			product_id: this.config.productId,
 			variation_id: variationId,
 			attributes: attrs
@@ -1384,6 +1401,8 @@
 				var state = self.readFormAttributes($f, lastFoundVariation);
 				if (state.selectedCount === 0) {
 					lastFoundVariation = null;
+					self.setGallery(self.config.defaultGallery);
+				} else if (!lastFoundVariation && state.totalCount > 0 && state.selectedCount === state.totalCount) {
 					self.setGallery(self.config.defaultGallery);
 				} else {
 					var resolved = Resolver.resolve(self.config, lastFoundVariation, state.attrs);
@@ -1743,12 +1762,40 @@
 			this.updateSwiperSlides(this.$thumbsSlider, origThumbs, false);
 		}
 		if (this.originalMainSlidesHtml) {
+			this.ajaxSeq++;
 			var $tmpM = $('<div>').html(this.originalMainSlidesHtml);
 			var origMain = $tmpM.children().map(function () {
 				return this.outerHTML;
 			}).get();
 			this.updateSwiperSlides(this.$mainSlider, origMain, true);
 		}
+	};
+
+	JetGalleryAdapter.prototype.fetchAjaxGallery = function (variationId, attrs) {
+		var self = this;
+		var cacheKey = variationId + '::' + JSON.stringify(attrs);
+
+		if (this.ajaxCache[cacheKey]) {
+			this.setGallery(this.ajaxCache[cacheKey]);
+			return;
+		}
+
+		var seq = ++this.ajaxSeq;
+
+		$.post(this.config.ajaxUrl, {
+			action: 'avgv_get_variation_gallery',
+			product_id: this.config.productId,
+			variation_id: variationId,
+			attributes: attrs
+		}).done(function (response) {
+			if (seq !== self.ajaxSeq) {
+				return;
+			}
+			if (response && response.success && response.data && Array.isArray(response.data.items)) {
+				self.ajaxCache[cacheKey] = response.data.items;
+				self.setGallery(response.data.items);
+			}
+		});
 	};
 
 	JetGalleryAdapter.prototype.bindEvents = function () {
@@ -1766,6 +1813,10 @@
 
 		function applyFromState($activeForm, variation) {
 			var state = AVGVGallery.prototype.readFormAttributes($activeForm, variation);
+			if (variation && self.config.usesAjaxVariations && !variation.avgv_variation_gallery && self.settings.enableVariationGalleries) {
+				self.fetchAjaxGallery(variation.variation_id || 0, state.attrs);
+				return;
+			}
 			if (state.selectedCount === 0 && !variation) {
 				self.restoreOriginal();
 				return;
@@ -1849,6 +1900,8 @@
 				if (state.selectedCount === 0) {
 					lastFoundVariation = null;
 					self.restoreOriginal();
+				} else if (!lastFoundVariation && state.totalCount > 0 && state.selectedCount === state.totalCount) {
+					self.restoreOriginal();
 				} else {
 					applyFromState($f, lastFoundVariation);
 				}
@@ -1870,9 +1923,20 @@
 	function buildGalleryShell(config) {
 		var s = config.settings || {};
 		var i18n = config.i18n || {};
-		var thumbDesktop = s.desktopThumbPosition || 'bottom';
-		var thumbMobile = s.mobileThumbPosition || 'bottom';
-		var transition = s.transitionEffect || 'fade';
+		var sanitizeToken = function (val, fallback) {
+			var cleaned = String(val || '').replace(/[^a-z0-9_-]/gi, '');
+			return cleaned || fallback;
+		};
+		var thumbDesktop = sanitizeToken(s.desktopThumbPosition, 'bottom');
+		var thumbMobile = sanitizeToken(s.mobileThumbPosition, 'bottom');
+		var transition = sanitizeToken(s.transitionEffect, 'fade');
+		var thumbWidthPx = parseInt(s.desktopThumbWidth, 10) || 80;
+		var thumbSpacingPx = parseInt(s.desktopThumbSpacing, 10);
+		if (isNaN(thumbSpacingPx) || thumbSpacingPx < 0) {
+			thumbSpacingPx = 10;
+		}
+		var visibleDesktop = parseInt(s.desktopVisibleThumbs, 10) || 4;
+		var visibleMobile = parseInt(s.mobileVisibleThumbs, 10) || 4;
 
 		var $shell = $('<div>', {
 			class:
@@ -1883,42 +1947,40 @@
 				' avgv-transition-' +
 				transition +
 				(s.enableZoom ? ' avgv-zoom-enabled' : ' avgv-zoom-disabled'),
-			'data-product-id': config.productId,
+			'data-product-id': parseInt(config.productId, 10) || 0,
 			role: 'region',
-			'aria-label': 'Product gallery'
+			'aria-label': i18n.productGallery || 'Product gallery'
 		}).attr(
 			'style',
 			'--avgv-thumb-width:' +
-				(s.desktopThumbWidth || 80) +
+				thumbWidthPx +
 				'px;--avgv-thumb-spacing:' +
-				(s.desktopThumbSpacing || 10) +
+				thumbSpacingPx +
 				'px;--avgv-visible-desktop:' +
-				(s.desktopVisibleThumbs || 4) +
+				visibleDesktop +
 				';--avgv-visible-mobile:' +
-				(s.mobileVisibleThumbs || 4) +
+				visibleMobile +
 				';'
 		);
 
 		var arrowsHtml = s.enableArrows
 			? '<button type="button" class="avgv-nav-btn avgv-nav-prev" aria-label="' +
-			  (i18n.prevSlide || 'Previous media') +
+			  escHtml(i18n.prevSlide || 'Previous media') +
 			  '"><span aria-hidden="true">&#10094;</span></button>' +
 			  '<button type="button" class="avgv-nav-btn avgv-nav-next" aria-label="' +
-			  (i18n.nextSlide || 'Next media') +
+			  escHtml(i18n.nextSlide || 'Next media') +
 			  '"><span aria-hidden="true">&#10095;</span></button>'
-			: '';
-
-		var lightboxBtnHtml = s.enableLightbox
-			? '<button type="button" class="avgv-lightbox-trigger" aria-label="' +
-			  (i18n.openLightbox || 'Open fullscreen view') +
-			  '"><span aria-hidden="true">&#x26F6;</span></button>'
 			: '';
 
 		var thumbsHtml = s.enableThumbnails
 			? '<div class="avgv-thumbnails-wrap avgv-thumb-arrows-sides">' +
-			  '<button type="button" class="avgv-thumb-nav avgv-thumb-prev" aria-label="Previous thumbnails" hidden disabled><span aria-hidden="true">&#8592;</span></button>' +
+			  '<button type="button" class="avgv-thumb-nav avgv-thumb-prev" aria-label="' +
+			  escHtml(i18n.prevThumbs || 'Previous thumbnails') +
+			  '" hidden disabled><span aria-hidden="true">&#8592;</span></button>' +
 			  '<div class="avgv-thumbnails-viewport"><ul class="avgv-thumbnails-list" role="tablist"></ul></div>' +
-			  '<button type="button" class="avgv-thumb-nav avgv-thumb-next" aria-label="Next thumbnails" hidden><span aria-hidden="true">&#8594;</span></button>' +
+			  '<button type="button" class="avgv-thumb-nav avgv-thumb-next" aria-label="' +
+			  escHtml(i18n.nextThumbs || 'Next thumbnails') +
+			  '" hidden><span aria-hidden="true">&#8594;</span></button>' +
 			  '</div>'
 			: '';
 
@@ -1927,14 +1989,14 @@
 			  '<div class="avgv-lightbox-backdrop"></div>' +
 			  '<div class="avgv-lightbox-dialog">' +
 			  '<button type="button" class="avgv-lightbox-close" aria-label="' +
-			  (i18n.closeLightbox || 'Close') +
+			  escHtml(i18n.closeLightbox || 'Close') +
 			  '">&times;</button>' +
 			  '<button type="button" class="avgv-lightbox-prev" aria-label="' +
-			  (i18n.prevSlide || 'Previous') +
+			  escHtml(i18n.prevSlide || 'Previous') +
 			  '">&#10094;</button>' +
 			  '<div class="avgv-lightbox-content"></div>' +
 			  '<button type="button" class="avgv-lightbox-next" aria-label="' +
-			  (i18n.nextSlide || 'Next') +
+			  escHtml(i18n.nextSlide || 'Next') +
 			  '">&#10095;</button>' +
 			  '<div class="avgv-lightbox-counter" aria-live="polite"></div>' +
 			  '</div></div>'
@@ -1945,7 +2007,6 @@
 				'<div class="avgv-main-stage">' +
 				'<div class="avgv-slides-viewport" tabindex="0"></div>' +
 				arrowsHtml +
-				lightboxBtnHtml +
 				'</div>' +
 				thumbsHtml +
 				'</div>' +
@@ -1993,8 +2054,16 @@
 		return mounted;
 	}
 
+	function resolveConfigForElement($el) {
+		var pid = parseInt($el && $el.attr ? $el.attr('data-product-id') : '', 10);
+		if (pid && window.avgvFrontendConfigs && window.avgvFrontendConfigs[pid]) {
+			return window.avgvFrontendConfigs[pid];
+		}
+		return window.avgvFrontendConfig;
+	}
+
 	function bootAVGVGallery() {
-		if (typeof window.avgvFrontendConfig === 'undefined') {
+		if (typeof window.avgvFrontendConfig === 'undefined' && typeof window.avgvFrontendConfigs === 'undefined') {
 			return;
 		}
 
@@ -2004,8 +2073,12 @@
 			if ($gallery.data('avgv-initialized')) {
 				return;
 			}
+			var cfg = resolveConfigForElement($gallery);
+			if (!cfg) {
+				return;
+			}
 			$gallery.data('avgv-initialized', true);
-			new AVGVGallery($gallery, window.avgvFrontendConfig);
+			new AVGVGallery($gallery, cfg);
 		});
 
 		// 2. If Crocoblock JetProductGallery is present, update it IN-PLACE to preserve 100% of its layout.
@@ -2016,14 +2089,18 @@
 				if ($jet.data('avgv-jet-initialized')) {
 					return;
 				}
+				var cfg = resolveConfigForElement($jet);
+				if (!cfg) {
+					return;
+				}
 				$jet.data('avgv-jet-initialized', true);
-				new JetGalleryAdapter($jet, window.avgvFrontendConfig);
+				new JetGalleryAdapter($jet, cfg);
 			});
 			return;
 		}
 
 		// 3. Fallback auto-mount for standard WooCommerce / Elementor / Block galleries.
-		if (!$('.avgv-gallery').length) {
+		if (!$('.avgv-gallery').length && window.avgvFrontendConfig) {
 			var mountedShells = mountIntoThemeContainers(window.avgvFrontendConfig);
 			mountedShells.forEach(function ($shell) {
 				if ($shell.data('avgv-initialized')) {

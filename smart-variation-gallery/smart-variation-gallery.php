@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Smart Variation Gallery
  * Description:       Lightweight, secure, performance-optimized WooCommerce plugin for managing variation images, videos, and product-specific attribute galleries with wildcard and fallback support.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AVGV_VERSION', '1.3.2' );
+define( 'AVGV_VERSION', '1.3.3' );
 define( 'AVGV_PLUGIN_FILE', __FILE__ );
 define( 'AVGV_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 define( 'AVGV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -99,7 +99,7 @@ function avgv_woocommerce_missing_notice() {
 			<?php
 			printf(
 				/* translators: %s: Minimum required WooCommerce version. */
-				esc_html__( 'Advanced Variation Gallery & Video requires WooCommerce %s or higher to be installed and active.', 'avgv' ),
+				esc_html__( 'Smart Variation Gallery requires WooCommerce %s or higher to be installed and active.', 'avgv' ),
 				esc_html( AVGV_MIN_WC )
 			);
 			?>
@@ -126,11 +126,17 @@ function avgv_is_woocommerce_active() {
 }
 
 /**
+ * Load plugin translations on init (WordPress 6.7+ compliant).
+ */
+function avgv_load_textdomain() {
+	load_plugin_textdomain( 'avgv', false, dirname( AVGV_PLUGIN_BASENAME ) . '/languages' );
+}
+add_action( 'init', 'avgv_load_textdomain' );
+
+/**
  * Bootstrap the plugin after all plugins have loaded.
  */
 function avgv_init_plugin() {
-	load_plugin_textdomain( 'avgv', false, dirname( AVGV_PLUGIN_BASENAME ) . '/languages' );
-
 	if ( ! avgv_is_woocommerce_active() ) {
 		add_action( 'admin_notices', 'avgv_woocommerce_missing_notice' );
 		return;

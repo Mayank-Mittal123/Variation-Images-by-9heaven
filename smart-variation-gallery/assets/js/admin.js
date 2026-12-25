@@ -57,7 +57,8 @@
 	function renderMediaTileHtml(item, index) {
 		var type = item.media_type || 'image';
 		var isVideo = type !== 'image';
-		var thumb = item.thumb || '';
+		var rawThumb = String(item.thumb || '').trim();
+		var thumb = /^(?:https?:\/\/|\/)/i.test(rawThumb) ? rawThumb : '';
 		var brokenClass = item.broken ? ' avgv-media-broken' : '';
 
 		var thumbHtml = thumb

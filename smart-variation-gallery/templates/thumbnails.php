@@ -59,6 +59,10 @@ $thumb_nav_extra_class  = $thumb_icon_auto_rotate ? ' avgv-thumb-nav-auto-rotate
 						aria-label="<?php echo esc_attr( $item['alt'] ?? sprintf( __( 'View media %d', 'avgv' ), $index + 1 ) ); ?>">
 						<?php if ( $thumb_img ) : ?>
 							<img src="<?php echo esc_url( $thumb_img ); ?>"
+								<?php if ( ! empty( $item['srcset'] ) ) : ?>
+									srcset="<?php echo esc_attr( $item['srcset'] ); ?>"
+									sizes="(max-width: 768px) 80px, 180px"
+								<?php endif; ?>
 								alt="<?php echo esc_attr( $item['alt'] ?? '' ); ?>"
 								loading="lazy"
 								decoding="async" />

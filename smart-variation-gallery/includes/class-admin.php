@@ -191,8 +191,9 @@ class Admin {
 			);
 		}
 
-		$raw_url = isset( $_POST['url'] ) ? sanitize_text_field( wp_unslash( $_POST['url'] ) ) : '';
-		$handler = new Video_Handler( $this->settings );
+		$raw_url = isset( $_POST['url'] ) && is_string( $_POST['url'] ) ? sanitize_text_field( wp_unslash( $_POST['url'] ) ) : '';
+		$plugin  = Plugin::instance();
+		$handler = ( $plugin && $plugin->video_handler ) ? $plugin->video_handler : new Video_Handler( $this->settings );
 		$parsed  = $handler->parse_external_video_url( $raw_url );
 
 		if ( ! $parsed ) {

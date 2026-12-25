@@ -27,21 +27,12 @@ class Elementor_Integration {
 	private $settings;
 
 	/**
-	 * Frontend controller.
-	 *
-	 * @var Frontend|null
-	 */
-	private $frontend;
-
-	/**
 	 * Constructor.
 	 *
-	 * @param Settings      $settings Settings instance.
-	 * @param Frontend|null $frontend Frontend controller.
+	 * @param Settings $settings Settings instance.
 	 */
-	public function __construct( Settings $settings, $frontend = null ) {
+	public function __construct( Settings $settings ) {
 		$this->settings = $settings;
-		$this->frontend = $frontend;
 	}
 
 	/**

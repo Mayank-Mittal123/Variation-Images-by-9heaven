@@ -76,7 +76,7 @@ class Media_Manager {
 	 */
 	public function sanitize_media_list( $raw_items ) {
 		if ( is_string( $raw_items ) ) {
-			$decoded   = json_decode( wp_unslash( $raw_items ), true );
+			$decoded   = json_decode( $raw_items, true );
 			$raw_items = is_array( $decoded ) ? $decoded : array();
 		}
 

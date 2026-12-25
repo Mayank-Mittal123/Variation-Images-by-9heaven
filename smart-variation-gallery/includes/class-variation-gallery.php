@@ -319,6 +319,10 @@ class Variation_Gallery {
 			return;
 		}
 
+		if ( ! is_string( $_POST['avgv_variation_gallery'][ $variation_id ] ) ) {
+			return;
+		}
+
 		$raw_json = wp_unslash( $_POST['avgv_variation_gallery'][ $variation_id ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$this->save_gallery_data( $variation_id, $raw_json );
 	}

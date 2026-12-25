@@ -46,8 +46,14 @@ if ( is_multisite() ) {
 	);
 	foreach ( $site_ids as $site_id ) {
 		switch_to_blog( (int) $site_id );
-		avgv_uninstall_single_site();
-		restore_current_blog();
+		try {
+			avgv_uninstall_single_site();
+		} finally {
+			restore_current_blog();
+			if ( function_exists( 'wp_cache_flush_runtime' ) ) {
+				wp_cache_flush_runtime();
+			}
+		}
 	}
 } else {
 	avgv_uninstall_single_site();

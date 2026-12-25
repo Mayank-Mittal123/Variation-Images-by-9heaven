@@ -161,7 +161,7 @@ class Plugin {
 			$this->frontend->init();
 		}
 
-		$this->elementor = new Elementor_Integration( $this->settings, $this->frontend );
+		$this->elementor = new Elementor_Integration( $this->settings );
 		$this->elementor->init();
 
 		/**

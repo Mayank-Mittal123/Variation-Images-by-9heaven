@@ -1530,13 +1530,24 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$resolve_color = static function ( $key ) use ( $w ) {
+			$val = '';
 			if ( ! empty( $w[ $key ] ) && is_string( $w[ $key ] ) ) {
-				return trim( $w[ $key ] );
-			}
-			if ( ! empty( $w['__globals__'][ $key ] ) && is_string( $w['__globals__'][ $key ] ) ) {
+				$val = trim( $w[ $key ] );
+			} elseif ( ! empty( $w['__globals__'][ $key ] ) && is_string( $w['__globals__'][ $key ] ) ) {
 				if ( preg_match( '/id=([a-zA-Z0-9_-]+)/', $w['__globals__'][ $key ], $m ) ) {
-					return 'var(--e-global-color-' . $m[1] . ')';
+					$val = 'var(--e-global-color-' . $m[1] . ')';
 				}
+			}
+			if ( '' === $val ) {
+				return '';
+			}
+			if (
+				'transparent' === strtolower( $val ) ||
+				preg_match( '/^#[0-9a-fA-F]{3,8}$/', $val ) ||
+				preg_match( '/^(?:rgba?|hsla?)\(\s*[0-9.%\s,\/]+\s*\)$/i', $val ) ||
+				preg_match( '/^var\(--e-global-color-[a-zA-Z0-9_-]+\)$/', $val )
+			) {
+				return $val;
 			}
 			return '';
 		};
@@ -1577,6 +1588,8 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				$inline_vars .= $css_var . ':' . floatval( $w[ $setting_key ]['size'] ) . ';';
 			}
 		}
+
+		$needs_slider_ui = $is_slider_desktop || $is_slider_mobile;
 		?>
 		<div class="<?php echo esc_attr( implode( ' ', array_map( 'sanitize_html_class', $wrapper_classes ) ) ); ?>"
 			data-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>"
@@ -1609,24 +1622,18 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 					$thumb_next_icon_html   = $this->render_arrow_icon_html( $thumb_arrow_style, 'next', $w['thumb_next_icon'] ?? array() );
 					$thumb_icon_auto_rotate = ( 'custom' !== $thumb_arrow_style );
 					?>
-					<?php if ( $enable_arrows && $is_slider_desktop ) : ?>
-						<button type="button" class="avgv-nav-btn avgv-nav-prev" aria-label="<?php esc_attr_e( 'Previous media', 'avgv' ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
+					<?php if ( $enable_arrows && $needs_slider_ui ) : ?>
+						<button type="button" class="avgv-nav-btn avgv-nav-prev" aria-label="<?php esc_attr_e( 'Previous media', 'avgv' ); ?>" <?php echo ( ! $is_slider_desktop || count( $items ) <= 1 ) ? 'hidden' : ''; ?>>
 							<span class="avgv-arrow-icon" aria-hidden="true"><?php echo $main_prev_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 						</button>
-						<button type="button" class="avgv-nav-btn avgv-nav-next" aria-label="<?php esc_attr_e( 'Next media', 'avgv' ); ?>" <?php echo count( $items ) <= 1 ? 'hidden' : ''; ?>>
+						<button type="button" class="avgv-nav-btn avgv-nav-next" aria-label="<?php esc_attr_e( 'Next media', 'avgv' ); ?>" <?php echo ( ! $is_slider_desktop || count( $items ) <= 1 ) ? 'hidden' : ''; ?>>
 							<span class="avgv-arrow-icon" aria-hidden="true"><?php echo $main_next_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-						</button>
-					<?php endif; ?>
-
-					<?php if ( $enable_lightbox && $is_slider_desktop ) : ?>
-						<button type="button" class="avgv-lightbox-trigger" aria-label="<?php esc_attr_e( 'Open fullscreen view', 'avgv' ); ?>">
-							<span aria-hidden="true">&#x26F6;</span>
 						</button>
 					<?php endif; ?>
 				</div>
 
 				<?php
-				if ( $enable_thumbnails && $is_slider_desktop ) {
+				if ( $enable_thumbnails && $needs_slider_ui ) {
 					include AVGV_PLUGIN_DIR . 'templates/thumbnails.php';
 				}
 				?>

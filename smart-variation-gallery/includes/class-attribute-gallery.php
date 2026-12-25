@@ -75,6 +75,7 @@ class Attribute_Gallery {
 		add_filter( 'woocommerce_product_data_tabs', array( $this, 'add_product_data_tab' ), 60 );
 		add_action( 'woocommerce_product_data_panels', array( $this, 'render_product_data_panel' ) );
 		add_action( 'woocommerce_process_product_meta_variable', array( $this, 'save_product_attribute_galleries' ), 20 );
+		add_action( 'woocommerce_process_product_meta_variable-subscription', array( $this, 'save_product_attribute_galleries' ), 20 );
 	}
 
 	/**
@@ -215,7 +216,7 @@ class Attribute_Gallery {
 	 */
 	public function sanitize_rules( $raw_rules ) {
 		if ( is_string( $raw_rules ) ) {
-			$decoded   = json_decode( wp_unslash( $raw_rules ), true );
+			$decoded   = json_decode( $raw_rules, true );
 			$raw_rules = is_array( $decoded ) ? $decoded : array();
 		}
 
@@ -536,7 +537,7 @@ class Attribute_Gallery {
 			return;
 		}
 
-		if ( isset( $_POST['avgv_attribute_galleries_json'] ) ) {
+		if ( isset( $_POST['avgv_attribute_galleries_json'] ) && is_string( $_POST['avgv_attribute_galleries_json'] ) ) {
 			$raw_json = wp_unslash( $_POST['avgv_attribute_galleries_json'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			$this->save_rules( $product_id, $raw_json );
 		}

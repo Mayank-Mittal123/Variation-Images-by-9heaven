@@ -6,7 +6,7 @@ Tested up to: 6.7
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 9.6
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,17 @@ No. Deactivating the plugin immediately restores WooCommerce's native product ga
 No. For security, only allowlisted YouTube and Vimeo URLs and native HTML5 MP4/WebM/Ogg attachments are accepted.
 
 == Changelog ==
+
+= 1.3.3 =
+* Removed floating fullscreen lightbox icon overlay on main product images.
+* Fixed JetProductGallery AJAX variation loading on products with > 30 variations (BUG-001).
+* Fixed invalid variation combination reset being overwritten by attribute change handler (BUG-002).
+* Fixed Elementor mobile slider layout when desktop layout is Grid or Stacked (BUG-003).
+* Added per-product `window.avgvFrontendConfigs[productId]` map for multi-gallery pages (BUG-004).
+* Fixed double `wp_unslash()` in JSON sanitizers, added `is_string()` POST guards, validated inline CSS colors in Elementor widget, escaped all HTML interpolations in `buildGalleryShell()`, validated admin thumbnail URL schemes, added responsive `srcset`/`sizes` on thumbnails, supported `variable-subscription` products, hardened Multisite uninstall with `try/finally`, and moved `load_plugin_textdomain()` to `init`.
+
+= 1.3.2 =
+* Fixed frontend CSS loading in `<head>` before Elementor per-post styles and added WooCommerce `.images` image height overrides.
 
 = 1.3.1 =
 * Security: Fixed quote-unsafe HTML attribute escaping in JetProductGallery adapter (XSS), enforced password-protected product checks, restricted public AJAX endpoint to published variable products and published variations, and guarded malformed JSON saves.
