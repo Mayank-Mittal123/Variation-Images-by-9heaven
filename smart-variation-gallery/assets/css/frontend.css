@@ -484,6 +484,7 @@ button.avgv-thumb-btn:focus {
 .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn,
 .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:hover,
 .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:focus {
+	border-style: solid !important;
 	border-width: var(--avgv-thumb-active-border-width, var(--avgv-thumb-border-width, 2px)) !important;
 	border-color: var(--avgv-thumb-active-border-color, #111111) !important;
 }

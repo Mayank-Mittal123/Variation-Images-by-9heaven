@@ -562,7 +562,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 					'size' => 2,
 				),
 				'selectors'  => array(
-					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-border-width: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-border-width: {{SIZE}}{{UNIT}} !important;',
 					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn, {{WRAPPER}} button.avgv-thumb-btn' => 'border-width: {{SIZE}}{{UNIT}} !important;',
 				),
 			)
@@ -575,7 +575,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'type'      => $controls_manager::COLOR,
 				'default'   => '#111111',
 				'selectors' => array(
-					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-border-color: {{VALUE}};',
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-border-color: {{VALUE}} !important;',
 					'{{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active .avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:hover, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:focus' => 'border-color: {{VALUE}} !important;',
 				),
 			)
@@ -598,7 +598,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 					'size' => 2,
 				),
 				'selectors'  => array(
-					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-border-width: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-border-width: {{SIZE}}{{UNIT}} !important;',
 					'{{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active .avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:hover, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:focus' => 'border-width: {{SIZE}}{{UNIT}} !important;',
 				),
 			)
@@ -891,6 +891,28 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			$visible_desktop,
 			$visible_mobile
 		);
+
+		$active_border_color = '';
+		if ( ! empty( $w['thumb_active_border_color'] ) && is_string( $w['thumb_active_border_color'] ) ) {
+			$active_border_color = trim( $w['thumb_active_border_color'] );
+		} elseif ( ! empty( $w['__globals__']['thumb_active_border_color'] ) && is_string( $w['__globals__']['thumb_active_border_color'] ) ) {
+			if ( preg_match( '/id=([a-zA-Z0-9_-]+)/', $w['__globals__']['thumb_active_border_color'], $m ) ) {
+				$active_border_color = 'var(--e-global-color-' . $m[1] . ')';
+			}
+		}
+		if ( '' !== $active_border_color ) {
+			$inline_vars .= '--avgv-thumb-active-border-color:' . $active_border_color . ';';
+		}
+
+		if ( isset( $w['thumb_border_width']['size'] ) && '' !== $w['thumb_border_width']['size'] ) {
+			$bw_unit      = ! empty( $w['thumb_border_width']['unit'] ) ? sanitize_key( $w['thumb_border_width']['unit'] ) : 'px';
+			$inline_vars .= '--avgv-thumb-border-width:' . floatval( $w['thumb_border_width']['size'] ) . $bw_unit . ';';
+		}
+
+		if ( isset( $w['thumb_active_border_width']['size'] ) && '' !== $w['thumb_active_border_width']['size'] ) {
+			$abw_unit     = ! empty( $w['thumb_active_border_width']['unit'] ) ? sanitize_key( $w['thumb_active_border_width']['unit'] ) : 'px';
+			$inline_vars .= '--avgv-thumb-active-border-width:' . floatval( $w['thumb_active_border_width']['size'] ) . $abw_unit . ';';
+		}
 		?>
 		<div class="<?php echo esc_attr( implode( ' ', array_map( 'sanitize_html_class', $wrapper_classes ) ) ); ?>"
 			data-product-id="<?php echo esc_attr( (string) $product->get_id() ); ?>"
