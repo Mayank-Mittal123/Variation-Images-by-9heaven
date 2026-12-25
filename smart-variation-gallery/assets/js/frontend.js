@@ -1121,8 +1121,8 @@
 			}
 		});
 
-		// Click any image tile in grid/stacked/modern-hero layout to open lightbox at that image.
-		this.$viewport.on('click', '.avgv-grid-item[data-media-type="image"]', function () {
+		// Click any main image (slider or grid/stacked/modern-hero) to open fullscreen lightbox.
+		this.$viewport.on('click', '.avgv-slide[data-media-type="image"]', function () {
 			var clickedIdx = parseInt($(this).attr('data-index'), 10);
 			if (!isNaN(clickedIdx)) {
 				self.currentIndex = clickedIdx;
