@@ -43,6 +43,7 @@ $wrapper_classes = apply_filters(
 	'woocommerce_single_product_image_gallery_classes',
 	array(
 		'woocommerce-product-gallery',
+		'images',
 		'avgv-gallery',
 		'avgv-thumb-pos-desktop-' . $thumb_pos_desktop,
 		'avgv-thumb-pos-mobile-' . $thumb_pos_mobile,

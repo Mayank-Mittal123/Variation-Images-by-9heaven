@@ -137,16 +137,21 @@ class Video_Handler {
 		);
 
 		if ( in_array( $host, $vimeo_hosts, true ) ) {
-			$video_id = $this->extract_vimeo_id( $path );
-			if ( ! $video_id ) {
+			$vimeo = $this->extract_vimeo_parts( $path, isset( $parsed['query'] ) ? $parsed['query'] : '' );
+			if ( ! $vimeo ) {
 				return false;
 			}
+
+			$video_id      = $vimeo['id'];
+			$hash          = $vimeo['hash'];
+			$canonical_url = 'https://vimeo.com/' . $video_id . ( '' !== $hash ? '/' . $hash : '' );
+			$embed_url     = 'https://player.vimeo.com/video/' . $video_id . ( '' !== $hash ? '?h=' . $hash : '' );
 
 			return array(
 				'provider'      => 'vimeo',
 				'video_id'      => $video_id,
-				'canonical_url' => 'https://vimeo.com/' . $video_id,
-				'embed_url'     => 'https://player.vimeo.com/video/' . $video_id,
+				'canonical_url' => $canonical_url,
+				'embed_url'     => $embed_url,
 				'poster_url'    => '',
 			);
 		}
@@ -185,14 +190,25 @@ class Video_Handler {
 	}
 
 	/**
-	 * Extract a valid numeric Vimeo video ID.
+	 * Extract a valid numeric Vimeo video ID and optional unlisted privacy hash.
 	 *
-	 * @param string $path URL path.
-	 * @return string|false
+	 * @param string $path  URL path.
+	 * @param string $query URL query string.
+	 * @return array|false Array with 'id' and 'hash', or false if invalid.
 	 */
-	private function extract_vimeo_id( $path ) {
-		if ( preg_match( '#^/(?:video/|channels/[^/]+/|groups/[^/]+/videos/)?([0-9]{4,15})(?:/|$)#', $path, $matches ) ) {
-			return $matches[1];
+	private function extract_vimeo_parts( $path, $query = '' ) {
+		if ( preg_match( '#^/(?:video/|channels/[^/]+/|groups/[^/]+/videos/)?([0-9]{4,15})(?:/([a-fA-F0-9]{6,32}))?(?:/|$)#', $path, $matches ) ) {
+			$hash = isset( $matches[2] ) ? $matches[2] : '';
+			if ( '' === $hash && '' !== $query ) {
+				parse_str( $query, $query_vars );
+				if ( ! empty( $query_vars['h'] ) && is_string( $query_vars['h'] ) && preg_match( '/^[a-fA-F0-9]{6,32}$/', $query_vars['h'] ) ) {
+					$hash = $query_vars['h'];
+				}
+			}
+			return array(
+				'id'   => $matches[1],
+				'hash' => $hash,
+			);
 		}
 
 		return false;

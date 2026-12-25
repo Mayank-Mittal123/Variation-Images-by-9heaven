@@ -38,7 +38,12 @@ function avgv_uninstall_single_site() {
 }
 
 if ( is_multisite() ) {
-	$site_ids = get_sites( array( 'fields' => 'ids' ) );
+	$site_ids = get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	);
 	foreach ( $site_ids as $site_id ) {
 		switch_to_blog( (int) $site_id );
 		avgv_uninstall_single_site();

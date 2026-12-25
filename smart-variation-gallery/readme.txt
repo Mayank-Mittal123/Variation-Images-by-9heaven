@@ -6,7 +6,7 @@ Tested up to: 6.7
 Requires PHP: 7.4
 WC requires at least: 6.0
 WC tested up to: 9.6
-Stable tag: 1.0.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Lightweight, secure WooCommerce plugin for managing variation images, videos, an
 
 == Description ==
 
-**Advanced Variation Gallery & Video** eliminates repetitive variation gallery setup in WooCommerce. Optimized for variable products with approximately 20 variations (with no hard variation limit), it lets store administrators configure reusable, product-specific attribute galleries while preserving full individual variation gallery control.
+**Smart Variation Gallery** eliminates repetitive variation gallery setup in WooCommerce. Optimized for variable products with approximately 20 variations (with no hard variation limit), it lets store administrators configure reusable, product-specific attribute galleries while preserving full individual variation gallery control.
 
 = Key Features =
 
@@ -24,7 +24,7 @@ Lightweight, secure WooCommerce plugin for managing variation images, videos, an
 * **Any Attribute Universal Wildcard:** Product-specific fallback gallery when no higher-priority rule matches.
 * **Configurable 7-Tier Priority & Fallback:** Choose *Variation Gallery First* or *Attribute Gallery First*, plus *Replace* or *Append* (auto-deduplicated) display modes.
 * **Video Support:** Self-hosted HTML5 (MP4, WebM, Ogg) and allowlisted YouTube/Vimeo videos with custom poster thumbnails, lazy loading, and automatic pause/unload on slide or variation change.
-* **Modern Responsive Storefront UI:** Hover zoom, fullscreen lightbox, mobile swipe gestures, keyboard navigation, and configurable desktop/mobile thumbnail layouts.
+* **Modern Responsive Storefront UI:** Hover zoom, fullscreen lightbox, mobile swipe gestures, mouse drag/wheel thumbnail sliding, keyboard navigation, and Elementor widget with full Style controls.
 * **HPOS & Performance Ready:** Zero custom database tables, conditional asset loading, responsive `srcset`/`sizes`, and AJAX race-condition protection for large catalogs.
 
 == Installation ==
@@ -52,6 +52,14 @@ No. Deactivating the plugin immediately restores WooCommerce's native product ga
 No. For security, only allowlisted YouTube and Vimeo URLs and native HTML5 MP4/WebM/Ogg attachments are accepted.
 
 == Changelog ==
+
+= 1.3.1 =
+* Security: Fixed quote-unsafe HTML attribute escaping in JetProductGallery adapter (XSS), enforced password-protected product checks, restricted public AJAX endpoint to published variable products and published variations, and guarded malformed JSON saves.
+* Compatibility: Added PHP-to-JS attribute value map for apostrophes, accented characters, and non-ASCII attribute labels; added WooCommerce `images` class on classic gallery template; allowed Shop Managers to save plugin settings; guarded legacy Elementor hook for Elementor < 3.5; added `Requires Plugins: woocommerce` header.
+* Performance & UX: Batched variation meta cache priming, fixed Multisite uninstall for >100 sites, preserved unlisted Vimeo privacy hashes, respected video Mute setting on user click, prevented stale AJAX overwrites, and added lightbox keyboard focus trap & focus restoration.
+
+= 1.3.0 =
+* Added full-height aspect-ratio vertical thumbnail columns, mouse drag & wheel sliding on thumbnails, and comprehensive Elementor Style controls.
 
 = 1.0.0 =
 * Initial production release.

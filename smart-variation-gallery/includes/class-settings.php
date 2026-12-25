@@ -120,6 +120,16 @@ class Settings {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ), 60 );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_filter( 'option_page_capability_avgv_settings_group', array( $this, 'settings_capability' ) );
+	}
+
+	/**
+	 * Capability required to save plugin settings via options.php.
+	 *
+	 * @return string
+	 */
+	public function settings_capability() {
+		return 'manage_woocommerce';
 	}
 
 	/**

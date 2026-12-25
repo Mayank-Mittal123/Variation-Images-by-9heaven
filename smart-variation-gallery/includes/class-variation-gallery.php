@@ -118,6 +118,19 @@ class Variation_Gallery {
 			return array();
 		}
 
+		if ( is_string( $raw_items ) ) {
+			$trimmed = trim( $raw_items );
+			if ( '' !== $trimmed ) {
+				$decoded = json_decode( $trimmed, true );
+				if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
+					return $this->get_gallery( $variation_id );
+				}
+				$raw_items = $decoded;
+			} else {
+				$raw_items = array();
+			}
+		}
+
 		$sanitized = $this->media_manager->sanitize_media_list( $raw_items );
 
 		if ( function_exists( 'wc_get_product' ) ) {

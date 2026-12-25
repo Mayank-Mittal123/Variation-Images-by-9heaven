@@ -161,6 +161,19 @@ class Attribute_Gallery {
 			return array();
 		}
 
+		if ( is_string( $raw_rules ) ) {
+			$trimmed = trim( $raw_rules );
+			if ( '' !== $trimmed ) {
+				$decoded = json_decode( $trimmed, true );
+				if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
+					return $this->get_rules( $product_id );
+				}
+				$raw_rules = $decoded;
+			} else {
+				$raw_rules = array();
+			}
+		}
+
 		$sanitized = $this->sanitize_rules( $raw_rules );
 
 		if ( function_exists( 'wc_get_product' ) ) {

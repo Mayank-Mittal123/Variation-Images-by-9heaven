@@ -16,6 +16,15 @@
 })(typeof window !== 'undefined' ? window : globalThis, function ($) {
 	'use strict';
 
+	function escHtml(str) {
+		return String(str == null ? '' : str)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#039;');
+	}
+
 	/* =========================================================================
 	 * Pure Gallery Resolver (shared by frontend runtime and unit tests)
 	 * ========================================================================= */
@@ -36,7 +45,7 @@
 			return k.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 		},
 
-		normalizeAttrVal: function (val, wildcardVal) {
+		normalizeAttrVal: function (val, wildcardVal, valueMap) {
 			var v = String(val || '').trim();
 			try {
 				v = decodeURIComponent(v);
@@ -46,10 +55,22 @@
 			if (v === wildcardVal) {
 				return wildcardVal;
 			}
+			if (valueMap && typeof valueMap === 'object') {
+				if (Object.prototype.hasOwnProperty.call(valueMap, v)) {
+					return valueMap[v];
+				}
+				var lowerV = v.toLowerCase();
+				var mapKeys = Object.keys(valueMap);
+				for (var i = 0; i < mapKeys.length; i++) {
+					if (mapKeys[i].toLowerCase() === lowerV) {
+						return valueMap[mapKeys[i]];
+					}
+				}
+			}
 			return v.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 		},
 
-		normalizeSelectedAttributes: function (rawAttrs, anyAttrKey, wildcardVal) {
+		normalizeSelectedAttributes: function (rawAttrs, anyAttrKey, wildcardVal, valueMap) {
 			var out = {};
 			if (!rawAttrs || typeof rawAttrs !== 'object') {
 				return out;
@@ -65,7 +86,7 @@
 					return;
 				}
 				var key = Resolver.normalizeAttrKey(rawKey, anyAttrKey);
-				var val = Resolver.normalizeAttrVal(trimmed, wildcardVal);
+				var val = Resolver.normalizeAttrVal(trimmed, wildcardVal, valueMap);
 				if (key && val) {
 					out[key] = val;
 				}
@@ -149,7 +170,12 @@
 			var settings = config.settings || {};
 			var anyAttrKey = config.anyAttributeKey || '__any_attribute__';
 			var wildcardVal = config.wildcardValue || '__any__';
-			var selectedAttrs = Resolver.normalizeSelectedAttributes(rawSelectedAttrs, anyAttrKey, wildcardVal);
+			var selectedAttrs = Resolver.normalizeSelectedAttributes(
+				rawSelectedAttrs,
+				anyAttrKey,
+				wildcardVal,
+				config.attributeValueMap
+			);
 
 			var hasVariation = Boolean(variationData && variationData.variation_id);
 			var hasSelection = hasVariation || Object.keys(selectedAttrs).length > 0;
@@ -553,6 +579,8 @@
 		if (!Array.isArray(newItems) || !newItems.length) {
 			return;
 		}
+		// Invalidate any earlier in-flight AJAX response so it cannot overwrite a newer selection.
+		this.ajaxSeq++;
 		var sig = Resolver.gallerySignature(newItems);
 		if (sig === this.currentSignature) {
 			// Identical gallery (e.g. Size changed while Color stayed Red) — prevent flicker!
@@ -775,7 +803,7 @@
 			var videoEl = document.createElement('video');
 			videoEl.className = 'avgv-html5-video';
 			videoEl.controls = playback.controls !== false;
-			videoEl.muted = Boolean(playback.mute || autoStart);
+			videoEl.muted = Boolean(playback.mute);
 			videoEl.loop = Boolean(playback.loop);
 			videoEl.playsInline = playback.playsinline !== false;
 			if (playback.playsinline !== false) {
@@ -796,7 +824,7 @@
 			videoEl.addEventListener('error', function () {
 				$container.html(
 					'<div class="avgv-video-error">' +
-						$('<div>').text(self.i18n.videoError || 'This video could not be played.').html() +
+						escHtml(self.i18n.videoError || 'This video could not be played.') +
 						'</div>'
 				);
 			});
@@ -806,7 +834,15 @@
 				var playPromise = videoEl.play();
 				if (playPromise && typeof playPromise.catch === 'function') {
 					playPromise.catch(function () {
-						// Browser autoplay policy blocked playback; controls remain usable.
+						if (!videoEl.muted) {
+							videoEl.muted = true;
+							var retry = videoEl.play();
+							if (retry && typeof retry.catch === 'function') {
+								retry.catch(function () {
+									// Controls remain usable if playback is still blocked.
+								});
+							}
+						}
 					});
 				}
 			}
@@ -828,7 +864,7 @@
 		} else {
 			$container.html(
 				'<div class="avgv-video-error">' +
-					$('<div>').text(self.i18n.videoError || 'This video could not be played.').html() +
+					escHtml(self.i18n.videoError || 'This video could not be played.') +
 					'</div>'
 			);
 		}
@@ -848,6 +884,7 @@
 			return;
 		}
 
+		this.lastFocusedEl = document.activeElement;
 		this.stopAllVideos();
 		this.lightboxOpen = true;
 		this.$lightbox.prop('hidden', false);
@@ -863,6 +900,14 @@
 		this.lightboxOpen = false;
 		this.$lightbox.prop('hidden', true);
 		this.$lightboxContent.empty();
+		if (this.lastFocusedEl && typeof this.lastFocusedEl.focus === 'function') {
+			try {
+				this.lastFocusedEl.focus();
+			} catch (e) {
+				// Ignore focus errors if element was detached.
+			}
+		}
+		this.lastFocusedEl = null;
 	};
 
 	AVGVGallery.prototype.renderLightboxItem = function (index) {
@@ -1122,6 +1167,23 @@
 				self.renderLightboxItem(self.currentIndex - 1);
 			} else if (e.key === 'ArrowRight') {
 				self.renderLightboxItem(self.currentIndex + 1);
+			} else if (e.key === 'Tab') {
+				var $focusable = self.$lightbox
+					.find('button:visible:not(:disabled), [href]:visible, [tabindex]:not([tabindex="-1"]):visible')
+					.filter(function () {
+						return !this.hidden;
+					});
+				if ($focusable.length) {
+					var firstEl = $focusable.get(0);
+					var lastEl = $focusable.get($focusable.length - 1);
+					if (e.shiftKey && document.activeElement === firstEl) {
+						e.preventDefault();
+						lastEl.focus();
+					} else if (!e.shiftKey && document.activeElement === lastEl) {
+						e.preventDefault();
+						firstEl.focus();
+					}
+				}
 			}
 		});
 
@@ -1436,18 +1498,18 @@
 		var attId = item.attachment_id || 0;
 		var isFirst = index === 0;
 		var slideStyleAttr = this.capturedStyles.slideHeight
-			? ' style="height:' + $('<div>').text(this.capturedStyles.slideHeight).html() + ';"'
+			? ' style="height:' + escHtml(this.capturedStyles.slideHeight) + ';"'
 			: '';
 
 		if (item.media_type === 'image') {
 			var src = item.full_src || item.src || '';
 			var fullSrc = item.full_src || src;
-			var alt = $('<div>').text(item.alt || '').html();
-			var title = $('<div>').text(item.title || '').html();
-			var srcsetAttr = item.srcset ? ' srcset="' + $('<div>').text(item.srcset).html() + '"' : '';
-			var sizesAttr = item.sizes ? ' sizes="' + $('<div>').text(item.sizes).html() + '"' : '';
+			var alt = escHtml(item.alt || '');
+			var title = escHtml(item.title || '');
+			var srcsetAttr = item.srcset ? ' srcset="' + escHtml(item.srcset) + '"' : '';
+			var sizesAttr = item.sizes ? ' sizes="' + escHtml(item.sizes) + '"' : '';
 			var imgStyleAttr = this.capturedStyles.imgStyle
-				? ' style="' + $('<div>').text(this.capturedStyles.imgStyle).html() + '"'
+				? ' style="' + escHtml(this.capturedStyles.imgStyle) + '"'
 				: '';
 			var imgClass = isFirst ? 'wp-post-image' : 'wp-post-gallery';
 
@@ -1461,20 +1523,20 @@
 				'>' +
 				'<div class="jet-woo-product-gallery__image">' +
 				'<a class="jet-woo-product-gallery__image-link jet-woo-product-gallery__trigger" href="' +
-				$('<div>').text(fullSrc).html() +
+				escHtml(fullSrc) +
 				'">' +
 				'<img class="' +
 				imgClass +
 				'" src="' +
-				$('<div>').text(src).html() +
+				escHtml(src) +
 				'"' +
 				srcsetAttr +
 				sizesAttr +
 				imgStyleAttr +
 				' data-src="' +
-				$('<div>').text(fullSrc).html() +
+				escHtml(fullSrc) +
 				'" data-large_image="' +
-				$('<div>').text(fullSrc).html() +
+				escHtml(fullSrc) +
 				'" data-large_image_width="' +
 				(item.full_src_w || item.src_w || 1000) +
 				'" data-large_image_height="' +
@@ -1491,7 +1553,7 @@
 		// Video slide (HTML5 or allowlisted YouTube/Vimeo) with lazy poster facade.
 		var poster = item.poster_url || item.thumb_src || '';
 		var posterHtml = poster
-			? '<img class="avgv-video-poster" src="' + $('<div>').text(poster).html() + '" alt="' + $('<div>').text(item.alt || '').html() + '" />'
+			? '<img class="avgv-video-poster" src="' + escHtml(poster) + '" alt="' + escHtml(item.alt || '') + '" />'
 			: '';
 
 		return (
@@ -1507,7 +1569,7 @@
 			'<div class="avgv-video-facade">' +
 			posterHtml +
 			'<button type="button" class="avgv-video-play-trigger" aria-label="' +
-			$('<div>').text(this.i18n.playVideo || 'Play video').html() +
+			escHtml(this.i18n.playVideo || 'Play video') +
 			'"><span class="avgv-play-icon" aria-hidden="true"></span></button>' +
 			'</div></div></div></div>'
 		);
@@ -1518,19 +1580,19 @@
 		// Use full/single aspect-ratio image (not 100x100 cropped square) to match JetProductGallery's native thumbnail sizing.
 		var thumb = item.src || item.full_src || item.thumb_src || item.poster_url || '';
 		var fullSrc = item.full_src || item.src || thumb;
-		var alt = $('<div>').text(item.alt || '').html();
-		var title = $('<div>').text(item.title || '').html();
-		var srcsetAttr = item.srcset ? ' srcset="' + $('<div>').text(item.srcset).html() + '"' : '';
-		var sizesAttr = item.sizes ? ' sizes="' + $('<div>').text(item.sizes).html() + '"' : '';
+		var alt = escHtml(item.alt || '');
+		var title = escHtml(item.title || '');
+		var srcsetAttr = item.srcset ? ' srcset="' + escHtml(item.srcset) + '"' : '';
+		var sizesAttr = item.sizes ? ' sizes="' + escHtml(item.sizes) + '"' : '';
 		var isVideo = item.media_type !== 'image';
 		var badge = isVideo ? '<span class="avgv-thumb-play-badge" aria-hidden="true">&#9658;</span>' : '';
 		var thumbStyleAttr = this.capturedStyles.thumbHeight
-			? ' style="height:' + $('<div>').text(this.capturedStyles.thumbHeight).html() + ';"'
+			? ' style="height:' + escHtml(this.capturedStyles.thumbHeight) + ';"'
 			: '';
 
 		return (
 			'<div data-thumb="' +
-			$('<div>').text(thumb).html() +
+			escHtml(thumb) +
 			'" data-attachment-id="' +
 			attId +
 			'" data-avgv-thumb-index="' +
@@ -1542,7 +1604,7 @@
 			'>' +
 			'<div class="jet-woo-swiper-control-thumbs__item-image" style="position:relative;">' +
 			'<img src="' +
-			$('<div>').text(thumb).html() +
+			escHtml(thumb) +
 			'"' +
 			srcsetAttr +
 			sizesAttr +
@@ -1551,9 +1613,9 @@
 			'" title="' +
 			title +
 			'" data-src="' +
-			$('<div>').text(fullSrc).html() +
+			escHtml(fullSrc) +
 			'" data-large_image="' +
-			$('<div>').text(fullSrc).html() +
+			escHtml(fullSrc) +
 			'" decoding="async" />' +
 			badge +
 			'</div></div>'

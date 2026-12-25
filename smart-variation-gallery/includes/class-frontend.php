@@ -134,9 +134,13 @@ class Frontend {
 
 		if ( ! $has_custom && $this->settings->is_enabled( 'enable_variation_galleries' ) && method_exists( $product, 'get_children' ) ) {
 			$variation_ids = $product->get_children();
-			if ( is_array( $variation_ids ) ) {
+			if ( is_array( $variation_ids ) && ! empty( $variation_ids ) ) {
+				$variation_ids = array_map( 'absint', $variation_ids );
+				if ( function_exists( 'update_meta_cache' ) ) {
+					update_meta_cache( 'post', $variation_ids );
+				}
 				foreach ( $variation_ids as $var_id ) {
-					$var_gal = get_post_meta( absint( $var_id ), Variation_Gallery::META_KEY, true );
+					$var_gal = get_post_meta( $var_id, Variation_Gallery::META_KEY, true );
 					if ( is_array( $var_gal ) && ! empty( $var_gal ) ) {
 						$has_custom = true;
 						break;
@@ -200,6 +204,10 @@ class Frontend {
 	 */
 	public function enqueue_assets_for_product( $product, $force = false ) {
 		if ( $this->assets_enqueued || ! $product ) {
+			return;
+		}
+
+		if ( function_exists( 'post_password_required' ) && post_password_required( $product->get_id() ) ) {
 			return;
 		}
 
@@ -267,6 +275,10 @@ class Frontend {
 			return $template;
 		}
 
+		if ( function_exists( 'post_password_required' ) && post_password_required( $product->get_id() ) ) {
+			return $template;
+		}
+
 		$custom_template = AVGV_PLUGIN_DIR . 'templates/gallery.php';
 		if ( file_exists( $custom_template ) ) {
 			return $custom_template;
@@ -288,6 +300,10 @@ class Frontend {
 	 */
 	public function attach_variation_gallery_data( $variation_data, $product, $variation ) {
 		if ( ! $this->product_has_custom_galleries( $product ) ) {
+			return $variation_data;
+		}
+
+		if ( function_exists( 'post_password_required' ) && post_password_required( $product->get_id() ) ) {
 			return $variation_data;
 		}
 
@@ -351,7 +367,10 @@ class Frontend {
 		// Pre-hydrate product-specific attribute rules (typically 4-8 rules, very lightweight).
 		$hydrated_rules = array();
 		if ( 'yes' === ( $settings['enable_attribute_galleries'] ?? 'yes' ) ) {
-			$raw_rules = get_post_meta( $product_id, Attribute_Gallery::META_KEY, true );
+			$plugin_inst = Plugin::instance();
+			$raw_rules   = ( $plugin_inst && $plugin_inst->attribute_gallery )
+				? $plugin_inst->attribute_gallery->get_rules( $product_id )
+				: get_post_meta( $product_id, Attribute_Gallery::META_KEY, true );
 			if ( is_array( $raw_rules ) ) {
 				usort(
 					$raw_rules,
@@ -395,6 +414,7 @@ class Frontend {
 			'usesAjaxVariations' => $children_count > $ajax_threshold,
 			'wildcardValue'      => Attribute_Gallery::WILDCARD_VALUE,
 			'anyAttributeKey'    => Attribute_Gallery::ANY_ATTRIBUTE_KEY,
+			'attributeValueMap'  => $this->build_attribute_value_map( $product ),
 			'defaultGallery'     => $parent_gallery,
 			'placeholderItem'    => $this->media_manager->get_placeholder_item(),
 			'attributeRules'     => $hydrated_rules,
@@ -441,17 +461,66 @@ class Frontend {
 	}
 
 	/**
+	 * Build a map of raw attribute option labels/values to PHP-normalized slugs so JS matches
+	 * apostrophes, accented characters, and non-ASCII text identically to PHP sanitize_title().
+	 *
+	 * @param \WC_Product $product Product object.
+	 * @return array
+	 */
+	private function build_attribute_value_map( $product ) {
+		$map = array();
+		if ( ! $product || ! method_exists( $product, 'get_attributes' ) ) {
+			return $map;
+		}
+
+		foreach ( (array) $product->get_attributes() as $attr_key => $attribute ) {
+			if ( is_object( $attribute ) && method_exists( $attribute, 'get_options' ) ) {
+				$is_taxonomy = method_exists( $attribute, 'is_taxonomy' ) && $attribute->is_taxonomy();
+				if ( $is_taxonomy && method_exists( $attribute, 'get_terms' ) ) {
+					$terms = $attribute->get_terms();
+					if ( is_array( $terms ) ) {
+						foreach ( $terms as $term ) {
+							if ( is_object( $term ) && isset( $term->slug ) ) {
+								$norm = Attribute_Gallery::normalize_attribute_value( $term->slug );
+								if ( '' !== $norm ) {
+									$map[ (string) $term->slug ] = $norm;
+									if ( isset( $term->name ) && '' !== (string) $term->name ) {
+										$map[ (string) $term->name ] = $norm;
+									}
+								}
+							}
+						}
+					}
+				} else {
+					foreach ( (array) $attribute->get_options() as $opt ) {
+						$raw = trim( (string) $opt );
+						if ( '' !== $raw ) {
+							$norm = Attribute_Gallery::normalize_attribute_value( $raw );
+							if ( '' !== $norm ) {
+								$map[ $raw ] = $norm;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		return $map;
+	}
+
+	/**
 	 * Public AJAX endpoint for resolving variation galleries (used when products exceed WC AJAX threshold).
+	 *
+	 * Read-only endpoint that strictly validates published variable products, published variations,
+	 * and password-protection state, so it works reliably even on long-cached pages.
 	 *
 	 * @return void
 	 */
 	public function ajax_get_variation_gallery() {
-		check_ajax_referer( 'avgv_frontend_nonce', 'nonce' );
-
-		$product_id   = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
-		$variation_id = isset( $_POST['variation_id'] ) ? absint( $_POST['variation_id'] ) : 0;
-		$raw_attrs    = isset( $_POST['attributes'] ) && is_array( $_POST['attributes'] )
-			? wp_unslash( $_POST['attributes'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$product_id   = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$variation_id = isset( $_POST['variation_id'] ) ? absint( $_POST['variation_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$raw_attrs    = isset( $_POST['attributes'] ) && is_array( $_POST['attributes'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			? wp_unslash( $_POST['attributes'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing
 			: array();
 
 		if ( ! $product_id ) {
@@ -459,20 +528,38 @@ class Frontend {
 		}
 
 		$product = function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
-		if ( ! $product || 'publish' !== get_post_status( $product_id ) ) {
+		if (
+			! $product ||
+			! method_exists( $product, 'is_type' ) ||
+			! $product->is_type( 'variable' ) ||
+			'publish' !== get_post_status( $product_id )
+		) {
 			wp_send_json_error( array( 'message' => __( 'Product not found.', 'avgv' ) ), 404 );
 		}
 
-		// Validate parent-child ownership if variation_id is supplied.
+		if ( function_exists( 'post_password_required' ) && post_password_required( $product_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Password required.', 'avgv' ) ), 403 );
+		}
+
+		// Validate parent-child ownership and published status if variation_id is supplied.
 		if ( $variation_id > 0 ) {
 			$variation = wc_get_product( $variation_id );
-			if ( ! $variation || absint( $variation->get_parent_id() ) !== $product_id ) {
+			if (
+				! $variation ||
+				! method_exists( $variation, 'is_type' ) ||
+				! $variation->is_type( 'variation' ) ||
+				absint( $variation->get_parent_id() ) !== $product_id ||
+				'publish' !== get_post_status( $variation_id )
+			) {
 				wp_send_json_error( array( 'message' => __( 'Invalid variation for this product.', 'avgv' ) ), 400 );
 			}
 		}
 
 		$selected_attrs = array();
 		foreach ( $raw_attrs as $k => $v ) {
+			if ( ! is_scalar( $v ) ) {
+				continue;
+			}
 			$selected_attrs[ sanitize_text_field( (string) $k ) ] = sanitize_text_field( (string) $v );
 		}
 

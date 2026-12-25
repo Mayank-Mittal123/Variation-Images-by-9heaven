@@ -62,7 +62,9 @@ class Elementor_Integration {
 		}
 
 		add_action( 'elementor/widgets/register', array( $this, 'register_widgets' ) );
-		add_action( 'elementor/widgets/widgets_registered', array( $this, 'register_widgets_legacy' ) );
+		if ( defined( 'ELEMENTOR_VERSION' ) && version_compare( ELEMENTOR_VERSION, '3.5.0', '<' ) ) {
+			add_action( 'elementor/widgets/widgets_registered', array( $this, 'register_widgets_legacy' ) );
+		}
 		add_action( 'elementor/frontend/after_register_styles', array( $this, 'register_assets' ) );
 		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_assets' ) );
 	}

@@ -1454,6 +1454,11 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			return;
 		}
 
+		$is_edit_mode = class_exists( '\Elementor\Plugin' ) && \Elementor\Plugin::$instance->editor->is_edit_mode();
+		if ( ! $is_edit_mode && function_exists( 'post_password_required' ) && post_password_required( $product->get_id() ) ) {
+			return;
+		}
+
 		// Ensure frontend assets + config payload are enqueued even on custom Elementor templates.
 		if ( $plugin->frontend ) {
 			$plugin->frontend->enqueue_assets_for_product( $product, true );
