@@ -582,6 +582,29 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'thumb_active_border_width',
+			array(
+				'label'      => __( 'Active Thumbnail Border Width', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 10,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 2,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-border-width: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active .avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:hover, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:focus' => 'border-width: {{SIZE}}{{UNIT}} !important;',
+				),
+			)
+		);
+
+		$this->add_control(
 			'thumb_arrow_color',
 			array(
 				'label'     => __( 'Thumbnail Arrow Color', 'avgv' ),
