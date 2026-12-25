@@ -335,11 +335,15 @@
 	flex-direction: row;
 	align-items: center;
 	gap: 8px;
+	margin: 0;
+	padding: 0;
 }
 
 .avgv-thumbnails-viewport {
 	flex: 1 1 auto;
 	min-width: 0;
+	margin: 0;
+	padding: 0;
 	overflow: hidden;
 }
 
@@ -350,7 +354,8 @@
 	justify-content: center;
 	width: 28px;
 	height: 28px;
-	padding: 0;
+	margin: 0 !important;
+	padding: 0 !important;
 	border: none;
 	background: transparent;
 	color: #1d2340;
@@ -374,15 +379,16 @@
 	flex-direction: row;
 	gap: var(--avgv-thumb-spacing, 10px);
 	list-style: none;
-	margin: 0;
-	padding: 2px 0;
+	margin: 0 !important;
+	padding: 0 !important;
 	transition: transform 0.26s ease;
 	will-change: transform;
 }
 
 .avgv-thumb-item {
 	flex: 0 0 calc((100% - (var(--avgv-visible-desktop, 3) - 1) * var(--avgv-thumb-spacing, 10px)) / var(--avgv-visible-desktop, 3));
-	margin: 0;
+	margin: 0 !important;
+	padding: 0 !important;
 }
 
 @media (max-width: 768px) {
@@ -391,12 +397,14 @@
 	}
 }
 
-.avgv-thumb-btn {
+.avgv-gallery .avgv-thumb-btn,
+button.avgv-thumb-btn {
 	position: relative;
 	display: block;
 	width: 100%;
 	aspect-ratio: 3 / 4;
-	padding: 0;
+	margin: 0 !important;
+	padding: 0 !important;
 	border: 2px solid transparent;
 	border-radius: 3px;
 	overflow: hidden;
@@ -453,6 +461,8 @@
 .avgv-thumb-btn img {
 	width: 100%;
 	height: 100%;
+	margin: 0 !important;
+	padding: 0 !important;
 	object-fit: cover;
 	display: block;
 }

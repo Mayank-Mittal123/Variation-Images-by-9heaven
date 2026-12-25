@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Smart Variation Gallery
  * Description:       Lightweight, secure, performance-optimized WooCommerce plugin for managing variation images, videos, and product-specific attribute galleries with wildcard and fallback support.
- * Version:           1.2.4
+ * Version:           1.2.5
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * WC requires at least: 6.0
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AVGV_VERSION', '1.2.4' );
+define( 'AVGV_VERSION', '1.2.5' );
 define( 'AVGV_PLUGIN_FILE', __FILE__ );
 define( 'AVGV_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 define( 'AVGV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
