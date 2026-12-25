@@ -292,6 +292,7 @@
 		this.touchStartX = 0;
 		this.touchStartY = 0;
 
+		this.$layout = $root.find('.avgv-gallery-layout');
 		this.$mainStage = $root.find('.avgv-main-stage');
 		this.$viewport = $root.find('.avgv-slides-viewport');
 		this.$thumbsWrap = $root.find('.avgv-thumbnails-wrap');
@@ -334,8 +335,11 @@
 		this.updateMobileArrowVisibility();
 		this.updateThumbnailSlider();
 
-		// Re-sync vertical thumbnail column height once main image finishes loading or resizes.
+		// Re-sync vertical thumbnail column dimensions once main or thumbnail images finish loading or resize.
 		this.$viewport.find('img').one('load', function () {
+			self.updateThumbnailSlider();
+		});
+		this.$thumbsList.find('img').first().one('load', function () {
 			self.updateThumbnailSlider();
 		});
 		if (typeof window.ResizeObserver === 'function' && this.$viewport.length) {
@@ -395,34 +399,91 @@
 		}
 
 		if (this.isVerticalThumbStrip()) {
+			var isEndsArrows = this.$thumbsWrap.hasClass('avgv-thumb-arrows-ends');
+			var arrowsH = 0;
+			var arrowsW = 0;
+			if (showThumbNav && this.$thumbsWrap.length) {
+				var wrapRowGap = 0;
+				var wrapColGap = 0;
+				if (window.getComputedStyle) {
+					var wcs = window.getComputedStyle(this.$thumbsWrap.get(0));
+					var parsedWrapRowGap = parseFloat(wcs.rowGap || wcs.gap);
+					var parsedWrapColGap = parseFloat(wcs.columnGap || wcs.gap);
+					if (!isNaN(parsedWrapRowGap)) {
+						wrapRowGap = parsedWrapRowGap;
+					}
+					if (!isNaN(parsedWrapColGap)) {
+						wrapColGap = parsedWrapColGap;
+					}
+				}
+				if (isEndsArrows) {
+					arrowsH =
+						(this.$thumbPrevBtn.outerHeight(true) || 0) +
+						(this.$thumbNextBtn.outerHeight(true) || 0) +
+						2 * wrapRowGap;
+				} else {
+					arrowsW =
+						(this.$thumbPrevBtn.outerWidth(true) || 0) +
+						(this.$thumbNextBtn.outerWidth(true) || 0) +
+						2 * wrapColGap;
+				}
+			}
+
+			var effectiveVisible = Math.max(1, Math.min(visible, total));
+			var totalGaps = Math.max(0, effectiveVisible - 1) * computedGap;
+
+			// Compute thumbnail column width from the image's original aspect ratio so thumbnails
+			// cover top-to-bottom cleanly without distortion or side-cropping.
+			var mainW = this.$viewport.outerWidth() || 0;
+			var mainH = this.$viewport.outerHeight() || this.$mainStage.outerHeight() || 0;
+			var mainImgEl = this.$viewport.find('.avgv-main-image').get(0);
+			var thumbImgEl = $firstThumb.find('img').get(0);
+			var mainRatio = 0;
+			if (mainW > 0 && mainH > 0) {
+				mainRatio = mainW / mainH;
+			} else if (mainImgEl && mainImgEl.naturalWidth > 0 && mainImgEl.naturalHeight > 0) {
+				mainRatio = mainImgEl.naturalWidth / mainImgEl.naturalHeight;
+			}
+			var thumbRatio = mainRatio;
+			if (thumbImgEl && thumbImgEl.naturalWidth > 0 && thumbImgEl.naturalHeight > 0) {
+				thumbRatio = thumbImgEl.naturalWidth / thumbImgEl.naturalHeight;
+			}
+
+			var layoutEl = this.$layout.get(0);
+			var layoutW = this.$layout.width() || 0;
+			if (layoutEl && layoutW > 0 && mainRatio > 0 && thumbRatio > 0) {
+				var layoutGap = 0;
+				if (window.getComputedStyle) {
+					var lcs = window.getComputedStyle(layoutEl);
+					var parsedLayoutGap = parseFloat(lcs.columnGap || lcs.gap);
+					if (!isNaN(parsedLayoutGap)) {
+						layoutGap = parsedLayoutGap;
+					}
+				}
+				var availW = Math.max(0, layoutW - layoutGap - arrowsW);
+				var k = (thumbRatio / mainRatio) / effectiveVisible;
+				var b = (arrowsH + totalGaps) * (thumbRatio / effectiveVisible);
+				var targetThumbW = (k * availW - b) / (1 + k);
+				var minThumbW = 40;
+				var maxThumbW = Math.max(minThumbW, availW * 0.45);
+				targetThumbW = Math.max(minThumbW, Math.min(maxThumbW, targetThumbW));
+
+				var currentThumbW = this.$thumbViewport.outerWidth() || 0;
+				if (Math.abs(targetThumbW - currentThumbW) > 0.5) {
+					this.$thumbViewport.css('width', targetThumbW.toFixed(3) + 'px');
+				}
+			}
+
 			var stageH = this.$viewport.outerHeight() || this.$mainStage.outerHeight() || 0;
 			if (stageH > 0) {
 				this.$thumbsWrap.css('height', stageH + 'px');
 
-				var viewportH = stageH;
-				if (this.$thumbsWrap.hasClass('avgv-thumb-arrows-ends') && showThumbNav) {
-					var wrapGap = 0;
-					if (window.getComputedStyle && this.$thumbsWrap.length) {
-						var wcs = window.getComputedStyle(this.$thumbsWrap.get(0));
-						var parsedWrapGap = parseFloat(wcs.rowGap || wcs.gap);
-						if (!isNaN(parsedWrapGap)) {
-							wrapGap = parsedWrapGap;
-						}
-					}
-					var arrowsH =
-						(this.$thumbPrevBtn.outerHeight(true) || 0) +
-						(this.$thumbNextBtn.outerHeight(true) || 0) +
-						2 * wrapGap;
-					viewportH = Math.max(0, stageH - arrowsH);
-				}
-
+				var viewportH = Math.max(0, stageH - arrowsH);
 				this.$thumbViewport.css({
 					height: viewportH + 'px',
 					'max-height': viewportH + 'px'
 				});
 
-				var effectiveVisible = Math.max(1, Math.min(visible, total));
-				var totalGaps = Math.max(0, effectiveVisible - 1) * computedGap;
 				var itemH = Math.max(24, (viewportH - totalGaps) / effectiveVisible);
 				var itemHStr = itemH.toFixed(3) + 'px';
 				$thumbItems.css({
@@ -444,6 +505,7 @@
 		} else {
 			this.$thumbsWrap.css('height', '');
 			this.$thumbViewport.css({
+				width: '',
 				height: '',
 				'max-height': ''
 			});
@@ -603,6 +665,9 @@
 			self.$thumbsList.append($li);
 		});
 
+		this.$thumbsList.find('img').first().one('load', function () {
+			self.updateThumbnailSlider();
+		});
 		this.updateThumbnailSlider();
 	};
 
