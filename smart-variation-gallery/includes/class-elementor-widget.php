@@ -546,13 +546,37 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'thumb_border_width',
+			array(
+				'label'      => __( 'Thumbnail Border Width', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 10,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 2,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-border-width: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn, {{WRAPPER}} button.avgv-thumb-btn' => 'border-width: {{SIZE}}{{UNIT}} !important;',
+				),
+			)
+		);
+
+		$this->add_control(
 			'thumb_active_border_color',
 			array(
 				'label'     => __( 'Active Thumbnail Border Color', 'avgv' ),
 				'type'      => $controls_manager::COLOR,
 				'default'   => '#111111',
 				'selectors' => array(
-					'{{WRAPPER}} .avgv-thumb-item.is-active .avgv-thumb-btn' => 'border-color: {{VALUE}};',
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-border-color: {{VALUE}};',
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active .avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:hover, {{WRAPPER}} .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:focus' => 'border-color: {{VALUE}} !important;',
 				),
 			)
 		);

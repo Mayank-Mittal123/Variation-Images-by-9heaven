@@ -381,6 +381,7 @@
 		var showThumbNav = this.settings.enableThumbArrows !== false && total > visible;
 		this.$thumbPrevBtn.prop('hidden', !showThumbNav).prop('disabled', this.thumbOffset <= 0);
 		this.$thumbNextBtn.prop('hidden', !showThumbNav).prop('disabled', this.thumbOffset >= maxOffset);
+		this.$thumbViewport.toggleClass('is-draggable', maxOffset > 0);
 
 		var listEl = this.$thumbsList.get(0);
 		var $thumbItems = this.$thumbsList.find('.avgv-thumb-item');
@@ -895,7 +896,12 @@
 	AVGVGallery.prototype.bindGalleryEvents = function () {
 		var self = this;
 
+		this.suppressThumbClick = false;
+
 		this.$root.on('click', '.avgv-thumb-btn', function () {
+			if (self.suppressThumbClick) {
+				return;
+			}
 			var idx = parseInt($(this).attr('data-index'), 10);
 			if (!isNaN(idx)) {
 				self.renderActiveSlide(idx);
@@ -909,6 +915,129 @@
 		this.$thumbNextBtn.on('click', function () {
 			self.scrollThumbnails(1);
 		});
+
+		// Mouse drag-to-slide and mouse-wheel scroll on thumbnails.
+		if (this.$thumbViewport.length) {
+			var dragState = null;
+			var lastWheelTime = 0;
+
+			this.$thumbViewport.on('dragstart', function (e) {
+				e.preventDefault();
+			});
+
+			this.$thumbViewport.on('mousedown', function (e) {
+				if (e.button !== 0 || self.isMultiItemLayout()) {
+					return;
+				}
+				var visible = self.getVisibleThumbCount();
+				var maxOffset = Math.max(0, self.items.length - visible);
+				if (maxOffset <= 0) {
+					return;
+				}
+
+				var $firstThumb = self.$thumbsList.find('.avgv-thumb-item').first();
+				var listEl = self.$thumbsList.get(0);
+				if (!$firstThumb.length || !listEl) {
+					return;
+				}
+
+				var isVert = self.isVerticalThumbStrip();
+				var computedGap = 10;
+				if (window.getComputedStyle) {
+					var cs = window.getComputedStyle(listEl);
+					var parsedGap = parseFloat(cs.rowGap || cs.gap || cs.columnGap);
+					if (!isNaN(parsedGap)) {
+						computedGap = parsedGap;
+					}
+				}
+				var itemSize = isVert ? ($firstThumb.outerHeight() || 0) : ($firstThumb.outerWidth() || 0);
+				var step = itemSize + computedGap;
+				if (step <= 0) {
+					return;
+				}
+
+				dragState = {
+					isVert: isVert,
+					startPos: isVert ? e.clientY : e.clientX,
+					startScroll: self.thumbOffset * step,
+					currentScroll: self.thumbOffset * step,
+					maxScroll: maxOffset * step,
+					maxOffset: maxOffset,
+					step: step,
+					moved: false
+				};
+			});
+
+			$(document).on('mousemove.avgvThumbDrag', function (e) {
+				if (!dragState) {
+					return;
+				}
+				var pos = dragState.isVert ? e.clientY : e.clientX;
+				var delta = pos - dragState.startPos;
+				if (!dragState.moved && Math.abs(delta) > 5) {
+					dragState.moved = true;
+					self.$thumbViewport.addClass('is-dragging');
+					self.$thumbsList.addClass('is-dragging');
+				}
+				if (dragState.moved) {
+					e.preventDefault();
+					var nextScroll = Math.max(0, Math.min(dragState.maxScroll, dragState.startScroll - delta));
+					dragState.currentScroll = nextScroll;
+					if (dragState.isVert) {
+						self.$thumbsList.css('transform', 'translate3d(0, -' + nextScroll + 'px, 0)');
+					} else {
+						self.$thumbsList.css('transform', 'translate3d(-' + nextScroll + 'px, 0, 0)');
+					}
+				}
+			});
+
+			$(document).on('mouseup.avgvThumbDrag', function () {
+				if (!dragState) {
+					return;
+				}
+				var state = dragState;
+				dragState = null;
+
+				self.$thumbViewport.removeClass('is-dragging');
+				self.$thumbsList.removeClass('is-dragging');
+
+				if (state.moved) {
+					self.suppressThumbClick = true;
+					window.setTimeout(function () {
+						self.suppressThumbClick = false;
+					}, 0);
+					self.thumbOffset = Math.max(0, Math.min(state.maxOffset, Math.round(state.currentScroll / state.step)));
+					self.updateThumbnailSlider();
+				}
+			});
+
+			this.$thumbViewport.on('wheel', function (e) {
+				if (self.isMultiItemLayout()) {
+					return;
+				}
+				var visible = self.getVisibleThumbCount();
+				var maxOffset = Math.max(0, self.items.length - visible);
+				if (maxOffset <= 0) {
+					return;
+				}
+				var oe = e.originalEvent || e;
+				var delta = Math.abs(oe.deltaY) >= Math.abs(oe.deltaX) ? oe.deltaY : oe.deltaX;
+				if (!delta) {
+					return;
+				}
+				var dir = delta > 0 ? 1 : -1;
+				if ((dir < 0 && self.thumbOffset <= 0) || (dir > 0 && self.thumbOffset >= maxOffset)) {
+					return;
+				}
+				e.preventDefault();
+				var now = Date.now();
+				if (now - lastWheelTime < 120) {
+					return;
+				}
+				lastWheelTime = now;
+				self.scrollThumbnails(dir);
+			});
+		}
 
 		this.$prevBtn.on('click', function () {
 			self.renderActiveSlide(self.currentIndex - 1);
