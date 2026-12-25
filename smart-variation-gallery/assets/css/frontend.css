@@ -31,6 +31,11 @@
 		align-items: stretch;
 	}
 
+	.avgv-thumb-pos-desktop-left .avgv-main-stage,
+	.avgv-thumb-pos-desktop-right .avgv-main-stage {
+		align-self: flex-start;
+	}
+
 	.avgv-thumb-pos-desktop-left .avgv-thumbnails-wrap,
 	.avgv-thumb-pos-desktop-right .avgv-thumbnails-wrap {
 		flex: 0 0 auto;
@@ -49,7 +54,15 @@
 	.avgv-thumb-pos-desktop-right .avgv-thumbnails-viewport {
 		width: var(--avgv-thumb-width, 86px);
 		height: 100%;
+		align-self: stretch;
 		overflow: hidden;
+	}
+
+	.avgv-thumb-pos-desktop-left .avgv-thumbnails-wrap.avgv-thumb-arrows-ends .avgv-thumbnails-viewport,
+	.avgv-thumb-pos-desktop-right .avgv-thumbnails-wrap.avgv-thumb-arrows-ends .avgv-thumbnails-viewport {
+		flex: 1 1 0;
+		min-height: 0;
+		height: auto;
 	}
 
 	.avgv-thumb-pos-desktop-left .avgv-thumbnails-list,
@@ -61,8 +74,9 @@
 
 	.avgv-thumb-pos-desktop-left .avgv-thumb-item,
 	.avgv-thumb-pos-desktop-right .avgv-thumb-item {
-		flex: 0 0 auto;
+		flex: 0 0 calc((100% - (var(--avgv-visible-desktop, 3) - 1) * var(--avgv-thumb-spacing, 10px)) / var(--avgv-visible-desktop, 3));
 		width: 100%;
+		min-height: 0;
 	}
 }
 
@@ -76,6 +90,11 @@
 	.avgv-thumb-pos-mobile-right .avgv-gallery-layout {
 		flex-direction: row;
 		align-items: stretch;
+	}
+
+	.avgv-thumb-pos-mobile-left .avgv-main-stage,
+	.avgv-thumb-pos-mobile-right .avgv-main-stage {
+		align-self: flex-start;
 	}
 
 	.avgv-thumb-pos-mobile-left .avgv-thumbnails-wrap,
@@ -96,7 +115,15 @@
 	.avgv-thumb-pos-mobile-right .avgv-thumbnails-viewport {
 		width: 64px;
 		height: 100%;
+		align-self: stretch;
 		overflow: hidden;
+	}
+
+	.avgv-thumb-pos-mobile-left .avgv-thumbnails-wrap.avgv-thumb-arrows-ends .avgv-thumbnails-viewport,
+	.avgv-thumb-pos-mobile-right .avgv-thumbnails-wrap.avgv-thumb-arrows-ends .avgv-thumbnails-viewport {
+		flex: 1 1 0;
+		min-height: 0;
+		height: auto;
 	}
 
 	.avgv-thumb-pos-mobile-left .avgv-thumbnails-list,
@@ -108,8 +135,9 @@
 
 	.avgv-thumb-pos-mobile-left .avgv-thumb-item,
 	.avgv-thumb-pos-mobile-right .avgv-thumb-item {
-		flex: 0 0 auto;
+		flex: 0 0 calc((100% - (var(--avgv-visible-mobile, 3) - 1) * var(--avgv-thumb-spacing, 10px)) / var(--avgv-visible-mobile, 3));
 		width: 100%;
+		min-height: 0;
 	}
 }
 
@@ -392,6 +420,25 @@
 
 .avgv-thumb-ratio-auto .avgv-thumb-btn {
 	aspect-ratio: auto;
+}
+
+/* In vertical left/right columns, thumbnails stretch to fill the full column height from top to bottom */
+@media (min-width: 769px) {
+	.avgv-gallery.avgv-thumb-pos-desktop-left .avgv-thumb-btn,
+	.avgv-gallery.avgv-thumb-pos-desktop-right .avgv-thumb-btn {
+		width: 100%;
+		height: 100%;
+		aspect-ratio: auto;
+	}
+}
+
+@media (max-width: 768px) {
+	.avgv-gallery.avgv-thumb-pos-mobile-left .avgv-thumb-btn,
+	.avgv-gallery.avgv-thumb-pos-mobile-right .avgv-thumb-btn {
+		width: 100%;
+		height: 100%;
+		aspect-ratio: auto;
+	}
 }
 
 .avgv-thumb-item.is-active .avgv-thumb-btn,

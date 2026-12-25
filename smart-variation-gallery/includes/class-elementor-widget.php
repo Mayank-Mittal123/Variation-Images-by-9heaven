@@ -498,7 +498,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'range'      => array(
 					'px' => array(
 						'min' => 48,
-						'max' => 180,
+						'max' => 240,
 					),
 				),
 				'default'    => array(

@@ -292,6 +292,7 @@
 		this.touchStartX = 0;
 		this.touchStartY = 0;
 
+		this.$mainStage = $root.find('.avgv-main-stage');
 		this.$viewport = $root.find('.avgv-slides-viewport');
 		this.$thumbsWrap = $root.find('.avgv-thumbnails-wrap');
 		this.$thumbViewport = $root.find('.avgv-thumbnails-viewport');
@@ -326,11 +327,23 @@
 	};
 
 	AVGVGallery.prototype.init = function () {
+		var self = this;
 		this.currentSignature = Resolver.gallerySignature(this.items);
 		this.bindGalleryEvents();
 		this.bindVariationEvents();
 		this.updateMobileArrowVisibility();
 		this.updateThumbnailSlider();
+
+		// Re-sync vertical thumbnail column height once main image finishes loading or resizes.
+		this.$viewport.find('img').one('load', function () {
+			self.updateThumbnailSlider();
+		});
+		if (typeof window.ResizeObserver === 'function' && this.$viewport.length) {
+			this.resizeObserver = new window.ResizeObserver(function () {
+				self.updateThumbnailSlider();
+			});
+			this.resizeObserver.observe(this.$viewport.get(0));
+		}
 	};
 
 	AVGVGallery.prototype.isMobile = function () {
@@ -366,7 +379,8 @@
 		this.$thumbNextBtn.prop('hidden', !showThumbNav).prop('disabled', this.thumbOffset >= maxOffset);
 
 		var listEl = this.$thumbsList.get(0);
-		var $firstThumb = this.$thumbsList.find('.avgv-thumb-item').first();
+		var $thumbItems = this.$thumbsList.find('.avgv-thumb-item');
+		var $firstThumb = $thumbItems.first();
 		if (!listEl || !$firstThumb.length) {
 			return;
 		}
@@ -381,15 +395,62 @@
 		}
 
 		if (this.isVerticalThumbStrip()) {
-			var itemH = $firstThumb.outerHeight() || 0;
-			if (itemH > 0) {
-				var maxViewportH = visible * itemH + Math.max(0, visible - 1) * computedGap;
-				this.$thumbViewport.css('max-height', Math.ceil(maxViewportH) + 'px');
+			var stageH = this.$viewport.outerHeight() || this.$mainStage.outerHeight() || 0;
+			if (stageH > 0) {
+				this.$thumbsWrap.css('height', stageH + 'px');
+
+				var viewportH = stageH;
+				if (this.$thumbsWrap.hasClass('avgv-thumb-arrows-ends') && showThumbNav) {
+					var wrapGap = 0;
+					if (window.getComputedStyle && this.$thumbsWrap.length) {
+						var wcs = window.getComputedStyle(this.$thumbsWrap.get(0));
+						var parsedWrapGap = parseFloat(wcs.rowGap || wcs.gap);
+						if (!isNaN(parsedWrapGap)) {
+							wrapGap = parsedWrapGap;
+						}
+					}
+					var arrowsH =
+						(this.$thumbPrevBtn.outerHeight(true) || 0) +
+						(this.$thumbNextBtn.outerHeight(true) || 0) +
+						2 * wrapGap;
+					viewportH = Math.max(0, stageH - arrowsH);
+				}
+
+				this.$thumbViewport.css({
+					height: viewportH + 'px',
+					'max-height': viewportH + 'px'
+				});
+
+				var effectiveVisible = Math.max(1, Math.min(visible, total));
+				var totalGaps = Math.max(0, effectiveVisible - 1) * computedGap;
+				var itemH = Math.max(24, (viewportH - totalGaps) / effectiveVisible);
+				var itemHStr = itemH.toFixed(3) + 'px';
+				$thumbItems.css({
+					height: itemHStr,
+					flex: '0 0 ' + itemHStr
+				});
+
 				var shiftY = this.thumbOffset * (itemH + computedGap);
 				this.$thumbsList.css('transform', 'translate3d(0, -' + shiftY + 'px, 0)');
+			} else {
+				var fallbackH = $firstThumb.outerHeight() || 0;
+				if (fallbackH > 0) {
+					var maxViewportH = visible * fallbackH + Math.max(0, visible - 1) * computedGap;
+					this.$thumbViewport.css('max-height', Math.ceil(maxViewportH) + 'px');
+					var fallbackShiftY = this.thumbOffset * (fallbackH + computedGap);
+					this.$thumbsList.css('transform', 'translate3d(0, -' + fallbackShiftY + 'px, 0)');
+				}
 			}
 		} else {
-			this.$thumbViewport.css('max-height', '');
+			this.$thumbsWrap.css('height', '');
+			this.$thumbViewport.css({
+				height: '',
+				'max-height': ''
+			});
+			$thumbItems.css({
+				height: '',
+				flex: ''
+			});
 			var itemW = $firstThumb.outerWidth() || 0;
 			if (itemW > 0) {
 				var shiftX = this.thumbOffset * (itemW + computedGap);
@@ -580,7 +641,11 @@
 				imgAttrs.loading = 'lazy';
 			}
 
-			$slide.append($('<img>', imgAttrs));
+			var self = this;
+			var $img = $('<img>', imgAttrs).one('load', function () {
+				self.updateThumbnailSlider();
+			});
+			$slide.append($img);
 			this.$viewport.append($slide);
 		} else {
 			var $videoSlide = $('<div>', {
