@@ -416,7 +416,7 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		$this->end_controls_section();
 
 		// =====================================================================
-		// STYLE TAB: Main Gallery & Grid
+		// STYLE TAB: Main Image & Grid
 		// =====================================================================
 		$this->start_controls_section(
 			'avgv_section_style_main',
@@ -449,6 +449,28 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_responsive_control(
+			'gallery_layout_gap',
+			array(
+				'label'      => __( 'Main Image to Thumbnails Gap', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 48,
+					),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-gallery-layout' => 'gap: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'gallery_layout'    => array( 'slider-bottom', 'slider-left', 'slider-right' ),
+					'enable_thumbnails' => 'yes',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
 			'main_border_radius',
 			array(
 				'label'      => __( 'Border Radius', 'avgv' ),
@@ -456,6 +478,18 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'size_units' => array( 'px', '%' ),
 				'selectors'  => array(
 					'{{WRAPPER}} .avgv-main-stage, {{WRAPPER}} .avgv-grid-item' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'main_padding',
+			array(
+				'label'      => __( 'Padding', 'avgv' ),
+				'type'       => $controls_manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-main-stage, {{WRAPPER}} .avgv-grid-item' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
 				),
 			)
 		);
@@ -471,6 +505,26 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				),
 			)
 		);
+
+		if ( class_exists( '\Elementor\Group_Control_Border' ) ) {
+			$this->add_group_control(
+				\Elementor\Group_Control_Border::get_type(),
+				array(
+					'name'     => 'main_border',
+					'selector' => '{{WRAPPER}} .avgv-main-stage, {{WRAPPER}} .avgv-grid-item',
+				)
+			);
+		}
+
+		if ( class_exists( '\Elementor\Group_Control_Box_Shadow' ) ) {
+			$this->add_group_control(
+				\Elementor\Group_Control_Box_Shadow::get_type(),
+				array(
+					'name'     => 'main_box_shadow',
+					'selector' => '{{WRAPPER}} .avgv-main-stage, {{WRAPPER}} .avgv-grid-item',
+				)
+			);
+		}
 
 		$this->end_controls_section();
 
@@ -534,6 +588,18 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'thumb_bg_color',
+			array(
+				'label'     => __( 'Thumbnail Background Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#f0f0f1',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn, {{WRAPPER}} button.avgv-thumb-btn' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
 			'thumb_border_radius',
 			array(
 				'label'      => __( 'Thumbnail Border Radius', 'avgv' ),
@@ -541,6 +607,26 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'size_units' => array( 'px', '%' ),
 				'selectors'  => array(
 					'{{WRAPPER}} .avgv-thumb-btn' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_border_style',
+			array(
+				'label'     => __( 'Thumbnail Border Style', 'avgv' ),
+				'type'      => $controls_manager::SELECT,
+				'default'   => 'solid',
+				'options'   => array(
+					'solid'  => __( 'Solid', 'avgv' ),
+					'dashed' => __( 'Dashed', 'avgv' ),
+					'dotted' => __( 'Dotted', 'avgv' ),
+					'double' => __( 'Double', 'avgv' ),
+					'none'   => __( 'None', 'avgv' ),
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-border-style: {{VALUE}} !important;',
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn, {{WRAPPER}} button.avgv-thumb-btn' => 'border-style: {{VALUE}} !important;',
 				),
 			)
 		);
@@ -564,6 +650,32 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'selectors'  => array(
 					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-border-width: {{SIZE}}{{UNIT}} !important;',
 					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn, {{WRAPPER}} button.avgv-thumb-btn' => 'border-width: {{SIZE}}{{UNIT}} !important;',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_border_color',
+			array(
+				'label'     => __( 'Thumbnail Border Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-border-color: {{VALUE}} !important;',
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn, {{WRAPPER}} button.avgv-thumb-btn' => 'border-color: {{VALUE}} !important;',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_hover_border_color',
+			array(
+				'label'     => __( 'Hover Thumbnail Border Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-hover-border-color: {{VALUE}} !important;',
+					'{{WRAPPER}} .avgv-gallery .avgv-thumb-btn:hover, {{WRAPPER}} button.avgv-thumb-btn:hover' => 'border-color: {{VALUE}} !important;',
 				),
 			)
 		);
@@ -605,6 +717,101 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'thumb_opacity',
+			array(
+				'label'     => __( 'Thumbnail Opacity', 'avgv' ),
+				'type'      => $controls_manager::SLIDER,
+				'range'     => array(
+					'px' => array(
+						'min'  => 0.1,
+						'max'  => 1,
+						'step' => 0.05,
+					),
+				),
+				'default'   => array(
+					'size' => 0.78,
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-opacity: {{SIZE}} !important;',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_hover_opacity',
+			array(
+				'label'     => __( 'Hover Thumbnail Opacity', 'avgv' ),
+				'type'      => $controls_manager::SLIDER,
+				'range'     => array(
+					'px' => array(
+						'min'  => 0.1,
+						'max'  => 1,
+						'step' => 0.05,
+					),
+				),
+				'default'   => array(
+					'size' => 1,
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-hover-opacity: {{SIZE}} !important;',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_active_opacity',
+			array(
+				'label'     => __( 'Active Thumbnail Opacity', 'avgv' ),
+				'type'      => $controls_manager::SLIDER,
+				'range'     => array(
+					'px' => array(
+						'min'  => 0.1,
+						'max'  => 1,
+						'step' => 0.05,
+					),
+				),
+				'default'   => array(
+					'size' => 1,
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-gallery' => '--avgv-thumb-active-opacity: {{SIZE}} !important;',
+				),
+			)
+		);
+
+		if ( class_exists( '\Elementor\Group_Control_Box_Shadow' ) ) {
+			$this->add_group_control(
+				\Elementor\Group_Control_Box_Shadow::get_type(),
+				array(
+					'name'     => 'thumb_box_shadow',
+					'label'    => __( 'Thumbnail Box Shadow', 'avgv' ),
+					'selector' => '{{WRAPPER}} .avgv-thumb-btn',
+				)
+			);
+
+			$this->add_group_control(
+				\Elementor\Group_Control_Box_Shadow::get_type(),
+				array(
+					'name'     => 'thumb_active_box_shadow',
+					'label'    => __( 'Active Thumbnail Box Shadow', 'avgv' ),
+					'selector' => '{{WRAPPER}} .avgv-thumb-item.is-active .avgv-thumb-btn',
+				)
+			);
+		}
+
+		$this->add_control(
+			'thumb_arrows_style_heading',
+			array(
+				'label'     => __( 'Thumbnail Navigation Arrows', 'avgv' ),
+				'type'      => $controls_manager::HEADING,
+				'separator' => 'before',
+				'condition' => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
 			'thumb_arrow_color',
 			array(
 				'label'     => __( 'Thumbnail Arrow Color', 'avgv' ),
@@ -612,6 +819,48 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'default'   => '#1d2340',
 				'selectors' => array(
 					'{{WRAPPER}} .avgv-thumb-nav' => 'color: {{VALUE}};',
+				),
+				'condition' => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_hover_color',
+			array(
+				'label'     => __( 'Thumbnail Arrow Hover Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-nav:hover:not(:disabled)' => 'color: {{VALUE}}; opacity: 1;',
+				),
+				'condition' => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_bg_color',
+			array(
+				'label'     => __( 'Thumbnail Arrow Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-nav' => 'background-color: {{VALUE}};',
+				),
+				'condition' => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_hover_bg_color',
+			array(
+				'label'     => __( 'Thumbnail Arrow Hover Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-nav:hover:not(:disabled)' => 'background-color: {{VALUE}};',
 				),
 				'condition' => array(
 					'enable_thumb_arrows' => 'yes',
@@ -637,6 +886,67 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				),
 				'selectors'  => array(
 					'{{WRAPPER}} .avgv-thumb-nav' => 'font-size: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_btn_size',
+			array(
+				'label'      => __( 'Thumbnail Arrow Button Box Size', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 20,
+						'max' => 48,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 28,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-thumb-nav' => 'width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_border_radius',
+			array(
+				'label'      => __( 'Thumbnail Arrow Border Radius', 'avgv' ),
+				'type'       => $controls_manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-thumb-nav' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'enable_thumb_arrows' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_arrow_gap',
+			array(
+				'label'      => __( 'Thumbnail Arrow Gap', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 24,
+					),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-thumbnails-wrap' => 'gap: {{SIZE}}{{UNIT}};',
 				),
 				'condition'  => array(
 					'enable_thumb_arrows' => 'yes',
@@ -721,6 +1031,17 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'arrow_hover_bg_color',
+			array(
+				'label'     => __( 'Button Hover Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-nav-btn:hover, {{WRAPPER}} .avgv-lightbox-trigger:hover' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
 			'arrow_color',
 			array(
 				'label'     => __( 'Icon Color', 'avgv' ),
@@ -728,6 +1049,17 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				'default'   => '#111111',
 				'selectors' => array(
 					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'arrow_hover_color',
+			array(
+				'label'     => __( 'Icon Hover Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-nav-btn:hover, {{WRAPPER}} .avgv-lightbox-trigger:hover' => 'color: {{VALUE}};',
 				),
 			)
 		);
@@ -750,6 +1082,306 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 				),
 				'selectors'  => array(
 					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'arrow_icon_size',
+			array(
+				'label'      => __( 'Icon Size', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 10,
+						'max' => 32,
+					),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'font-size: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'arrow_border_radius',
+			array(
+				'label'      => __( 'Button Border Radius', 'avgv' ),
+				'type'       => $controls_manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'arrow_edge_offset',
+			array(
+				'label'      => __( 'Arrow Edge Offset', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 40,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 10,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-nav-prev' => 'left: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}} .avgv-nav-next' => 'right: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'enable_arrows' => 'yes',
+				),
+			)
+		);
+
+		if ( class_exists( '\Elementor\Group_Control_Border' ) ) {
+			$this->add_group_control(
+				\Elementor\Group_Control_Border::get_type(),
+				array(
+					'name'     => 'arrow_border',
+					'selector' => '{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger',
+				)
+			);
+		}
+
+		if ( class_exists( '\Elementor\Group_Control_Box_Shadow' ) ) {
+			$this->add_group_control(
+				\Elementor\Group_Control_Box_Shadow::get_type(),
+				array(
+					'name'     => 'arrow_box_shadow',
+					'selector' => '{{WRAPPER}} .avgv-nav-btn, {{WRAPPER}} .avgv-lightbox-trigger',
+				)
+			);
+		}
+
+		$this->add_control(
+			'lightbox_trigger_heading',
+			array(
+				'label'     => __( 'Lightbox Trigger Overrides', 'avgv' ),
+				'type'      => $controls_manager::HEADING,
+				'separator' => 'before',
+				'condition' => array(
+					'enable_lightbox' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_trigger_bg_color',
+			array(
+				'label'     => __( 'Lightbox Button Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-lightbox-trigger' => 'background-color: {{VALUE}};',
+				),
+				'condition' => array(
+					'enable_lightbox' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_trigger_color',
+			array(
+				'label'     => __( 'Lightbox Icon Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-lightbox-trigger' => 'color: {{VALUE}};',
+				),
+				'condition' => array(
+					'enable_lightbox' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_trigger_offset',
+			array(
+				'label'      => __( 'Lightbox Button Offset', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 40,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 10,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-lightbox-trigger' => 'top: {{SIZE}}{{UNIT}}; right: {{SIZE}}{{UNIT}};',
+				),
+				'condition'  => array(
+					'enable_lightbox' => 'yes',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		// =====================================================================
+		// STYLE TAB: Video Play Button & Badge
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_style_video',
+			array(
+				'label' => __( 'Video Play Button & Badge', 'avgv' ),
+				'tab'   => $controls_manager::TAB_STYLE,
+			)
+		);
+
+		$this->add_control(
+			'video_play_bg_color',
+			array(
+				'label'     => __( 'Play Button Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => 'rgba(0,0,0,0.72)',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-video-play-trigger' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'video_play_hover_bg_color',
+			array(
+				'label'     => __( 'Play Button Hover Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => 'rgba(0,0,0,0.9)',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-video-play-trigger:hover' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'video_play_icon_color',
+			array(
+				'label'     => __( 'Play Icon Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#ffffff',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-play-icon' => 'border-left-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'video_play_size',
+			array(
+				'label'      => __( 'Play Button Size', 'avgv' ),
+				'type'       => $controls_manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 40,
+						'max' => 96,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 64,
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .avgv-video-play-trigger' => 'width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_video_badge_bg',
+			array(
+				'label'     => __( 'Thumbnail Video Badge Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => 'rgba(0,0,0,0.75)',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-play-badge' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'thumb_video_badge_color',
+			array(
+				'label'     => __( 'Thumbnail Video Badge Icon Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#ffffff',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-thumb-play-badge' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		// =====================================================================
+		// STYLE TAB: Fullscreen Lightbox
+		// =====================================================================
+		$this->start_controls_section(
+			'avgv_section_style_lightbox',
+			array(
+				'label'     => __( 'Fullscreen Lightbox', 'avgv' ),
+				'tab'       => $controls_manager::TAB_STYLE,
+				'condition' => array(
+					'enable_lightbox' => 'yes',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_backdrop_color',
+			array(
+				'label'     => __( 'Backdrop Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => 'rgba(0,0,0,0.9)',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-lightbox-backdrop' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_nav_bg_color',
+			array(
+				'label'     => __( 'Controls Background', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => 'rgba(255,255,255,0.16)',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-lightbox-close, {{WRAPPER}} .avgv-lightbox-prev, {{WRAPPER}} .avgv-lightbox-next' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_nav_color',
+			array(
+				'label'     => __( 'Controls Icon Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#ffffff',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-lightbox-close, {{WRAPPER}} .avgv-lightbox-prev, {{WRAPPER}} .avgv-lightbox-next' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'lightbox_counter_color',
+			array(
+				'label'     => __( 'Counter Text Color', 'avgv' ),
+				'type'      => $controls_manager::COLOR,
+				'default'   => '#ffffff',
+				'selectors' => array(
+					'{{WRAPPER}} .avgv-lightbox-counter' => 'color: {{VALUE}};',
 				),
 			)
 		);
@@ -892,16 +1524,32 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 			$visible_mobile
 		);
 
-		$active_border_color = '';
-		if ( ! empty( $w['thumb_active_border_color'] ) && is_string( $w['thumb_active_border_color'] ) ) {
-			$active_border_color = trim( $w['thumb_active_border_color'] );
-		} elseif ( ! empty( $w['__globals__']['thumb_active_border_color'] ) && is_string( $w['__globals__']['thumb_active_border_color'] ) ) {
-			if ( preg_match( '/id=([a-zA-Z0-9_-]+)/', $w['__globals__']['thumb_active_border_color'], $m ) ) {
-				$active_border_color = 'var(--e-global-color-' . $m[1] . ')';
+		$resolve_color = static function ( $key ) use ( $w ) {
+			if ( ! empty( $w[ $key ] ) && is_string( $w[ $key ] ) ) {
+				return trim( $w[ $key ] );
+			}
+			if ( ! empty( $w['__globals__'][ $key ] ) && is_string( $w['__globals__'][ $key ] ) ) {
+				if ( preg_match( '/id=([a-zA-Z0-9_-]+)/', $w['__globals__'][ $key ], $m ) ) {
+					return 'var(--e-global-color-' . $m[1] . ')';
+				}
+			}
+			return '';
+		};
+
+		$color_var_map = array(
+			'thumb_border_color'        => '--avgv-thumb-border-color',
+			'thumb_hover_border_color'  => '--avgv-thumb-hover-border-color',
+			'thumb_active_border_color' => '--avgv-thumb-active-border-color',
+		);
+		foreach ( $color_var_map as $setting_key => $css_var ) {
+			$val = $resolve_color( $setting_key );
+			if ( '' !== $val ) {
+				$inline_vars .= $css_var . ':' . $val . ';';
 			}
 		}
-		if ( '' !== $active_border_color ) {
-			$inline_vars .= '--avgv-thumb-active-border-color:' . $active_border_color . ';';
+
+		if ( ! empty( $w['thumb_border_style'] ) && is_string( $w['thumb_border_style'] ) ) {
+			$inline_vars .= '--avgv-thumb-border-style:' . sanitize_key( $w['thumb_border_style'] ) . ';';
 		}
 
 		if ( isset( $w['thumb_border_width']['size'] ) && '' !== $w['thumb_border_width']['size'] ) {
@@ -912,6 +1560,17 @@ class Elementor_Widget extends \Elementor\Widget_Base {
 		if ( isset( $w['thumb_active_border_width']['size'] ) && '' !== $w['thumb_active_border_width']['size'] ) {
 			$abw_unit     = ! empty( $w['thumb_active_border_width']['unit'] ) ? sanitize_key( $w['thumb_active_border_width']['unit'] ) : 'px';
 			$inline_vars .= '--avgv-thumb-active-border-width:' . floatval( $w['thumb_active_border_width']['size'] ) . $abw_unit . ';';
+		}
+
+		$opacity_var_map = array(
+			'thumb_opacity'        => '--avgv-thumb-opacity',
+			'thumb_hover_opacity'  => '--avgv-thumb-hover-opacity',
+			'thumb_active_opacity' => '--avgv-thumb-active-opacity',
+		);
+		foreach ( $opacity_var_map as $setting_key => $css_var ) {
+			if ( isset( $w[ $setting_key ]['size'] ) && '' !== $w[ $setting_key ]['size'] ) {
+				$inline_vars .= $css_var . ':' . floatval( $w[ $setting_key ]['size'] ) . ';';
+			}
 		}
 		?>
 		<div class="<?php echo esc_attr( implode( ' ', array_map( 'sanitize_html_class', $wrapper_classes ) ) ); ?>"

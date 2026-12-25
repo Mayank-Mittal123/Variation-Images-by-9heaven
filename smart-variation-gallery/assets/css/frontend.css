@@ -420,23 +420,27 @@ button.avgv-thumb-btn {
 	aspect-ratio: 3 / 4;
 	margin: 0 !important;
 	padding: 0 !important;
-	border-style: solid;
+	border-style: var(--avgv-thumb-border-style, solid);
 	border-width: var(--avgv-thumb-border-width, 2px);
-	border-color: transparent;
+	border-color: var(--avgv-thumb-border-color, transparent);
 	border-radius: 3px;
 	overflow: hidden;
 	background: #f0f0f1;
 	cursor: pointer;
-	opacity: 0.78;
+	opacity: var(--avgv-thumb-opacity, 0.78);
 	transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
 .avgv-gallery .avgv-thumb-btn:hover,
+button.avgv-thumb-btn:hover {
+	border-color: var(--avgv-thumb-hover-border-color, var(--avgv-thumb-border-color, transparent));
+	opacity: var(--avgv-thumb-hover-opacity, 1);
+	outline: none;
+}
+
 .avgv-gallery .avgv-thumb-btn:focus,
-button.avgv-thumb-btn:hover,
 button.avgv-thumb-btn:focus {
-	background: #f0f0f1;
-	border-color: transparent;
+	border-color: var(--avgv-thumb-border-color, transparent);
 	outline: none;
 }
 
@@ -475,16 +479,12 @@ button.avgv-thumb-btn:focus {
 	}
 }
 
-.avgv-thumb-item.is-active .avgv-thumb-btn,
-.avgv-thumb-btn:hover {
-	opacity: 1;
-}
-
 .avgv-gallery .avgv-thumb-item.is-active .avgv-thumb-btn,
 .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn,
 .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:hover,
 .avgv-gallery .avgv-thumb-item.is-active button.avgv-thumb-btn:focus {
-	border-style: solid !important;
+	opacity: var(--avgv-thumb-active-opacity, 1);
+	border-style: var(--avgv-thumb-border-style, solid) !important;
 	border-width: var(--avgv-thumb-active-border-width, var(--avgv-thumb-border-width, 2px)) !important;
 	border-color: var(--avgv-thumb-active-border-color, #111111) !important;
 }
